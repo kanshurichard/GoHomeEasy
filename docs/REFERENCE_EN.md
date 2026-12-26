@@ -2,7 +2,7 @@
 
 English · [中文安装与迁移指南](../README_CN.md)
 
-Keep a home proxy subscription in sync with changing public addresses and ports. Run the Go service on OpenWrt or Linux, or keep using Lucky directly with a Cloudflare Worker or AWS Lambda. Use managed **sing-box** for automatic server installation and updates, or keep an existing authenticated proxy. GoHomeEasy maintains STUN mappings and publishes subscription links.
+GoHomeEasy helps households without public IPv4 reach their home LAN directly. If you already have a reachable public IPv4 address and a fixed inbound port, DDNS plus an authenticated VPN or proxy is sufficient without GoHomeEasy. Run the Go service on OpenWrt or Linux, or keep using Lucky directly with a Cloudflare Worker or AWS Lambda. Use managed **sing-box** for automatic server installation and updates, or keep an existing authenticated proxy. GoHomeEasy maintains STUN mappings and publishes subscription links.
 
 ## Quick start
 
@@ -47,6 +47,9 @@ Use `gohomeeasy box github` or `gohomeeasy box cn` with optional trailing `manua
 The core checks configuration via stdin before launch. Failed candidate starts trigger an attempt to restore the previous binary. All managed nodes share one process, so changes or a bad configuration can interrupt all managed nodes. Removing the last managed node stops the process and preserves the cache.
 
 ## NAT and forwarding
+
+In [17NAS’s October 2026 visitor sample](https://17nas.com/nat-statistics.php?lang=en&period=2026-10), 78.5% of 5,251 mainland China observations showed endpoint-independent mapping, a characteristic shared by NAT1–3. These self-selected tests do not measure national household prevalence or hole-punch success rates. The project author has used Lucky successfully with all three types.
+
 
 Run `gohomeeasy nat` without a config or daemon, or choose a server with `gohomeeasy nat stun.miwifi.com:3478`. The default is stun.voipgate.com:3478. The web UI streams the same diagnostic steps. The selected STUN service sees your source address and port. Use trusted services.
 

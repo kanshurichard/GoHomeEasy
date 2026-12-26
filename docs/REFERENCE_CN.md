@@ -2,13 +2,13 @@
 
 [English](../README.md) · 中文
 
-让手机在外面刷新一次订阅就能拿到家里的最新地址和端口。支持 OpenWrt、常见 Linux、Cloudflare Workers 和 AWS Lambda。可以让 GoHomeEasy 自动安装、运行和更新 **sing-box 服务端**，也可以继续使用已有的 PassWall2、sing-box 或其他已开启认证的代理。
+GoHomeEasy 面向没有公网 IPv4、希望从外面直连家中局域网的用户。已有可从公网访问的固定端口时，用动态域名（DDNS）和经过身份验证的 VPN 或代理即可，无需本项目。支持 OpenWrt、常见 Linux、Cloudflare Workers 和 AWS Lambda。可以让 GoHomeEasy 自动安装、运行和更新 **sing-box 服务端**，也可以继续使用已有的 PassWall2、sing-box 或其他已开启认证的代理。
 
 | 家里的网络 | 选择 |
 | --- | --- |
 | 已有 Lucky，只想升级订阅 | 直接看下文「云端与旧版迁移」，无需安装路由器后端 |
 | 希望去掉 Lucky | 在路由器安装并添加内置 STUN 节点，遇到问题再测 NAT |
-| 已有公网地址、DDNS 或手工端口映射 | 添加固定地址节点，可按需启用云端 |
+| 公网固定端口已可用，但希望统一管理多条线路 | 可将现有入口作为固定地址节点加入订阅 |
 | 想集中管理多条线路 | 一台后端最多管理 64 个节点，可混用三种来源 |
 
 ## 安装与登录
@@ -61,6 +61,9 @@ CLI 也可以用下列 node.json 和 `gohomeeasy put < node.json` 启用托管�
 两条线路均从 [官方稳定版](https://github.com/SagerNet/sing-box/releases/latest) 获取元数据，使用 [GitHub 发布资产摘要](https://docs.github.com/en/rest/releases/assets) 校验 SHA-256，默认启动时和每 24 小时检查更新。GitHub API 不可用时，按随程序内置的 v1.14.11 清单校验，提示无法确认最新版，不会降级。镜像不提供校验依据。下载或校验失败不会替换已安装版本，候选版本启动失败会尝试用旧版恢复。核心位于配置目录下 sing-box/，更新期间需同时容纳压缩包、新旧核心和预留空间，建议可用空间至少 250 MiB。小闪存路由可将整个配置目录放在持久且允许执行程序的外置存储，或使用已有代理。原版 sing-box 的许可证及源码见 [上游项目](https://github.com/SagerNet/sing-box)。
 
 ## NAT 检测和穿透
+
+**先判断自己的线路。** [17NAS 2026 年 10 月的主动检测样本](https://17nas.com/nat-statistics.php?lang=zh-CN&period=2026-10)中，中国大陆 5,251 个样本里有 78.5% 在访问不同目标时保持同一个外部映射。这是 NAT1～NAT3 共有的特征。样本来自主动测试的访客，不能直接用作全国家宽占比或打洞成功率。项目作者用 Lucky 在 NAT1、NAT2、NAT3 下均有成功经验。
+
 
 网页点击「开始检测」，也可无需服务使用 `gohomeeasy nat` 或 `gohomeeasy nat stun.miwifi.com:3478`。默认使用 stun.voipgate.com:3478。检测和 STUN 保活会向所选服务器暴露出口 IP 和端口，请使用可信服务器。检测使用 UDP/IPv4，适用于当前出口，不能据此推断 TCP、其他 WAN 或其他设备。网页实时显示日志，无需 WebSocket。
 
