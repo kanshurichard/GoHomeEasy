@@ -20,8 +20,9 @@ import (
 )
 
 type Cloud struct {
-	URL string `json:"url"`
-	Key string `json:"key"`
+	ReadKey string `json:"read_key,omitempty"`
+	URL     string `json:"url"`
+	Key     string `json:"key"`
 }
 type Config struct {
 	Box   BoxSettings `json:"box"`
@@ -51,6 +52,9 @@ func (c *Config) validate() error {
 	}
 	if len(c.Admin) < 32 || len(c.Read) < 32 || len(c.Write) < 32 || c.Read == c.Write || c.Admin == c.Read || c.Admin == c.Write {
 		return errors.New("需要三个独立的随机密钥")
+	}
+	if c.Cloud.ReadKey != "" && (c.Cloud.URL == "" || !clean(c.Cloud.ReadKey, 512) || c.Cloud.Key == c.Cloud.ReadKey) {
+		return errors.New("云端读取密钥无效")
 	}
 	if c.Cloud.URL != "" || c.Cloud.Key != "" {
 		u, e := url.Parse(c.Cloud.URL)

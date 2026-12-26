@@ -16,6 +16,7 @@ jobs:
       - run: go vet ./... && go test -race -cover ./...
       - run: node cloud/build.mjs --check && node --test cloud/test.mjs
       - run: sh deploy/build.sh dist amd64 arm64 mipsle
+      - run: sh deploy/test-install.sh dist
       - run: cd dist && sha256sum -c SHA256SUMS
       - name: Smoke test Linux binary
         run: |

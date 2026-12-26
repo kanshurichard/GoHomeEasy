@@ -1,124 +1,23 @@
 # GoHomeEasy
 
-English · [中文安装与迁移指南](README_CN.md)
+**[中文上手指南 · 没有公网 IP，怎样在外面连回家？](README_CN.md)** · [Agent 部署](AGENTS.md) · [Technical reference](docs/REFERENCE_EN.md)
 
-Keep a home proxy subscription in sync with changing public addresses and ports. Run the Go service on OpenWrt or Linux, or keep using Lucky directly with a Cloudflare Worker or AWS Lambda. Use managed **sing-box** for automatic server installation and updates, or keep an existing authenticated proxy. GoHomeEasy maintains STUN mappings and publishes subscription links.
+Access your home NAS from your phone when you are away. If you have no public IP or domain, start with Shadowsocks (SS). Quick setup generates the password and manages sing-box for you. If Lucky already works, keep it. An existing authenticated proxy can also be used.
 
-## Quick start
+## Start at home
 
-For automatic selection, run `sh install-linux.sh` as root in a trusted Linux package directory containing SHA256SUMS and the target archive. On storage-constrained routers first run `sh install-linux.sh --print` to identify the one archive to copy. After installation run `gohomeeasy keys` and skip to step 3. To install manually, follow all steps below.
-
-1. Check `uname -m` and choose a matching package. Use amd64 for x86_64, arm64 for aarch64, armv7 for armv7l and 386 for i686. Check firmware endianness for MIPS (mipsle for mipsel). ARM32 and MIPS packages use software floating point. Verify SHA256SUMS, available flash space, CA roots and system time. Extract in a private directory.
-2. On the router, run the following as root. Substitute your architecture.
+1. Check that the NAS opens over home Wi-Fi and note its LAN address. You need root SSH access to a Linux or OpenWrt device at home. Budget about 250 MiB free for managed sing-box and updates.
+2. Extract the complete Linux kit. From its Linux folder on a Mac or Linux computer run the command below, replacing the router address. This detects the router architecture, copies the matching package via SSH, verifies its digest, starts the service and opens the Chinese menu.
 
 ```sh
-tar xzf gohomeeasy-linux-amd64.tar.gz
-cd gohomeeasy-linux-amd64
-./gohomeeasy nat
-sh install.sh
-gohomeeasy keys
+sh install-router.sh root@192.168.1.1
 ```
 
-The installer enables and starts procd or systemd and preserves existing configuration. It tries to create a dedicated gohomeeasy account. Minimal OpenWrt systems without account tools fall back to root with a warning. Create a dedicated user before installation where possible. For other init systems run `./gohomeeasy init` once, then `./gohomeeasy serve`. Place `-config /private/path/config.json` before the command to override the default /etc/gohomeeasy/config.json (0600).
+If the kit is already on the router, run `sh install-linux.sh` there. For a small device run `sh install-linux.sh --print` first and copy only the named archive and SHA256SUMS alongside the script. Run it again to repair, upgrade or uninstall. Uninstall retains configuration and keys.
 
-3. Open an SSH tunnel on your computer, substituting the router address.
+3. Run `gohomeeasy` whenever you need the menu. Choose **1** for quick SS setup. Select built-in traversal, Lucky, or an existing public address. Use **2** to configure a pre-existing proxy instead. Choose **3** to switch between GitHub and a third-party download mirror. Use **6 → 3** to see when the node has an address.
+4. For [automatic provisioning](docs/CLOUD.md) choose **4 → 5** for a scoped Cloudflare token, or **4 → 6** for AWS credentials. Review the resource and billing notice before confirming. The router connects automatically after checking access. For manual setup choose **4 → 4** to generate separate cloud write and read keys. Deploy a [Worker or Lambda](docs/REFERENCE_EN.md#cloud-setup-and-migration) with a platform-provided URL your phone can reach. Choose **4 → 1** to connect the router using the write key. The cloud stores proxy credentials and endpoints. It does not relay your NAS traffic.
+5. Choose **5 → 1** and use the read key to create a private subscription URL. Import it in your phone client, refresh, select the home proxy and turn off Wi-Fi. Open the NAS at its LAN address. Route only your home subnet through that proxy. With a stable reachable endpoint you can instead retrieve the subscription locally over SSH.
+6. If stuck, choose **6 → 1** or run `gohomeeasy doctor`. Choose **6 → 2** for NAT diagnostics. Try traversal for NAT1–3. For NAT4 check router rewriting and multi-WAN routing before considering other options. An address by itself does not prove inbound reachability.
 
-```sh
-ssh -N -L 127.0.0.1:8788:127.0.0.1:8788 root@192.168.1.1
-```
-
-4. Open [the local admin page](http://127.0.0.1:8788) and use the Admin key. The Chinese UI has tabs for nodes, sing-box, NAT testing, cloud uploads and subscriptions/Lucky. Reloading requires login again. Keep the admin listener private. Never expose port 8788 through a reverse proxy or WAN.
-5. Add up to 64 uniquely named nodes using the UI or CLI. For off-site access, upload to your own HTTPS endpoint or expose only subscription GET requests through your own HTTPS reverse proxy to 127.0.0.1:8787. Disable query logging. Your phone needs to reach the subscription URL before connecting to the proxy.
-
-## Managed sing-box
-
-Select the GitHub release source or the optional third-party ghproxy.net mirror in the sing-box tab before enabling a managed node. No automatic switching between sources. The service detects its **deployment machine** using the Linux kernel architecture and the running Go ABI, including MIPS endianness and soft float. Check the result with `gohomeeasy platform`; the browser architecture is irrelevant.
-
-Choose the built-in server in the node form. SS with a blank password generates a random secret. UUIDs can also be generated. Example node.json:
-
-```json
-{"id":"home","managed":true,"type":"ss","mode":"tcp","bind":18001,"target":28001,"stun":"stun.nextcloud.com:3478"}
-```
-
-The first managed node triggers installation. TCP and UDP traversal modes use loopback for the managed inbound. Static and Lucky modes listen on all IPv4 interfaces on target, so review firewall rules. Managed Trojan, Hysteria2, VLESS and TLS-enabled VMess need a certificate chain and private key named after the node ID in the config directory, e.g. home.crt and home.key. Protect keys (0600) and grant the service user read access. Configure sni to match the certificate. Proxy credentials grant network access including the home LAN.
-
-Use `gohomeeasy box github` or `gohomeeasy box cn` with optional trailing `manual` to disable periodic updates. Use `gohomeeasy box update` to check and reload. By default, the service starts with its verified cache, checks [official stable releases](https://github.com/SagerNet/sing-box/releases/latest) at startup and every 24 hours, and verifies the [GitHub asset SHA-256](https://docs.github.com/en/rest/releases/assets) independently of the selected mirror. When the API is unavailable it uses the bundled v1.14.11 manifest without downgrading and reports that freshness is unknown. Reserve 250 MiB free for staging and rollback in the configuration filesystem. Check [upstream license and source](https://github.com/SagerNet/sing-box).
-
-The core checks configuration via stdin before launch. Failed candidate starts trigger an attempt to restore the previous binary. All managed nodes share one process, so changes or a bad configuration can interrupt all managed nodes. Removing the last managed node stops the process and preserves the cache.
-
-## NAT and forwarding
-
-Run `gohomeeasy nat` without a config or daemon, or choose a server with `gohomeeasy nat stun.miwifi.com:3478`. The default is stun.voipgate.com:3478. The web UI streams the same diagnostic steps. The selected STUN service sees your source address and port. Use trusted services.
-
-The test covers IPv4 UDP on the current path. It follows [RFC 5780 section 4](https://www.rfc-editor.org/rfc/rfc5780.html#section-4), checking filtering before contacting alternate endpoints, then comparing repeated mappings across two IPs and two ports on one socket.
-
-- NAT1, NAT2 and NAT3 indicate independent mapping. Try traversal and verify from a separate network. Restrictive filters can require coordinated punching with the remote peer, which is outside this service.
-- NAT4 means destination-dependent mapping. This UDP path cannot use a single STUN mapping for inbound access. Confirm on a single WAN and check router SNAT, port randomization and upstream NAT. Where readable, the tool checks matching /proc/net/nf_conntrack entries for local source rewriting and flags suspected false NAT4. It never changes firewall rules.
-- Timeouts, missing alternate endpoints and changing public IPs are inconclusive. Filtering timeouts with successful direct checks may indicate NAT3 or a local firewall. Tests do not determine TCP behavior or globally disable nodes on other paths.
-
-For built-in STUN select tcp or udp, a server supporting that transport, a unique external listening port and an authenticated local proxy port. The relay listens on all IPv4 interfaces and forwards to 127.0.0.1. Only allow the necessary traffic in your firewall. Never point it at administrative services or a proxy that trusts localhost without authentication. Bindings refresh every 20 seconds. No TURN relay is included. A mapping alone does not prove inbound connectivity.
-
-## Nodes and CLI
-
-Use a running daemon for these commands. Supply secrets through stdin or private files. A put replaces one node by ID. Use keys to view credentials. Rotate admin, read or write separately and update affected clients.
-
-```sh
-gohomeeasy status
-gohomeeasy put < node.json
-gohomeeasy cloud < cloud.json
-gohomeeasy sync
-gohomeeasy delete home
-gohomeeasy rotate read
-```
-
-Example node.json
-
-```json
-{"id":"home","name":"Home","type":"ss","password":"replace-me","mode":"tcp","bind":18001,"target":8000,"stun":"stun.nextcloud.com:3478"}
-```
-
-Use mode static with ip and port for fixed addresses or DDNS. Use mode lucky to wait for a webhook. On the same host POST JSON to http://127.0.0.1:8787/ with Authorization header `Bearer LOCAL_WRITE_KEY` and body `{"id":"home","ip":"#{ip}","port":"#{port}"}`. The UI generates these values. Full legacy payloads can create Lucky nodes on the fly.
-
-| Type | Configuration |
-| --- | --- |
-| ss | password, method defaults to chacha20-ietf-poly1305. One built-in relay maps one transport |
-| trojan | password, TCP with TLS |
-| vless, vmess | uuid, TCP, set tls to true for TLS (recommended), VMess alterId 0 |
-| hysteria2 | password, QUIC over UDP |
-
-Use sni matching your certificate when the address changes. Advanced options such as Reality, WS, gRPC and plugins are outside the current profile. Use a compatible client and route only your home subnets through the proxy.
-
-## Cloud setup and migration
-
-Choose one standalone script from the repository root. SS defaults to generic Base64 links and Clash defaults to a YAML proxies list for Mihomo. Both support all five node types.
-
-- Cloudflare Workers: paste GoHomeEasy_CF_SS.js or GoHomeEasy_CF_Clash.js, bind KV_NAMESPACE and move any previously hardcoded key to a Worker Secret. [KV reads can lag across locations](https://developers.cloudflare.com/kv/concepts/how-kv-works/).
-- AWS Lambda: paste GoHomeEasy_AWS_SS.js or GoHomeEasy_AWS_Clash.js into index.mjs on Node.js 24.x with index.handler. Use API Gateway for GET and POST at the same URL. Set TABLE_NAME to a DynamoDB table (default Subscription) with a string partition key id. Grant GetItem and [UpdateItem](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.UpdateExpressions.html) on this table. Older PutItem-only writers need a permission change.
-
-Set SECRET_KEY for writes and READ_KEY for reads. Generate each independently with `openssl rand -hex 32`. For legacy deployments omitting READ_KEY falls back to SECRET_KEY and grants write capability to anyone who has the subscription. Separate them for new deployments.
-
-For router uploads enter your HTTPS URL and SECRET_KEY in the UI or supply cloud.json as `{"url":"https://example.workers.dev/","key":"replace-with-cloud-write-key"}`. Use empty strings to disconnect. Each upload replaces the router snapshot, including credentials, and retries failures after 30 seconds. Use one router per cloud instance. Disconnecting leaves remote data intact. Protect local files, cloud storage and backups as plaintext credentials.
-
-Lucky can still POST directly to the original cloud URL with Content-Type application/json and Authorization `Bearer YOUR_SECRET_KEY`. Give each rule a unique id and name.
-
-```json
-{"id":"home","name":"Home","ip":"#{ip}","port":"#{port}","method":"chacha20-ietf-poly1305","password":"replace-me"}
-```
-
-The legacy default id is default and type defaults to ss. Direct cloud updates require full credentials. POST `{"id":"home","delete":true}` to remove a direct entry. Direct entries override router entries with matching IDs. Duplicate names produce HTTP 409. Before the first new write, legacy data can be read in its original format. Back up and replay existing rules after upgrading.
-
-Subscribe with `https://your-endpoint/?api_key=READ_KEY&format=base64`, substituting the actual key. Formats raw and clash are also supported. Use Bearer authorization instead of query keys where available. The local subscription endpoint uses the local Read key. Empty subscriptions return HTTP 204.
-
-## Development
-
-Go 1.23+ and Node.js 24. Regenerate all standalone scripts with `node cloud/build.mjs` after editing cloud/. The tests use local STUN peers, mock storage and a test HTTPS endpoint. Validate the actual firmware, cloud deployment and inbound connectivity separately.
-
-```sh
-go vet ./...
-go test -race ./...
-node cloud/build.mjs --check
-node --test cloud/test.mjs
-sh deploy/build.sh dist
-```
-
-Pass architecture names after dist to build a subset. Restart with `/etc/init.d/gohomeeasy restart` or `systemctl restart gohomeeasy`. Inspect logread or journalctl -u gohomeeasy.
+Keep ports 8787 and 8788 private. Use **8** for SSH tunnel instructions. Never forward the NAS management interface, router admin port or SSH directly. See [protocols, CLI and upgrades](docs/REFERENCE_EN.md) for details.

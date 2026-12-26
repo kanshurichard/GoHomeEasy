@@ -166,7 +166,9 @@ form.onsubmit = action(async()=>{
 });
 $("syncForm").onsubmit = action(async()=>{
   if (!confirm("确认将可用节点和代理凭据发送至 "+$("url").value+" ？")) return;
-  await api("cloud","PUT",{url:$("url").value.trim(),key:$("secret").value.trim()});
+  const url=$("url").value.trim(), key=$("secret").value.trim();
+  const saved = url===config.cloud.url && key===config.cloud.key ? config.cloud.read_key : undefined;
+  await api("cloud","PUT",{url,key,read_key:saved});
   await refresh();
   show("已保存云端设置");
 });
@@ -179,13 +181,14 @@ $("disconnect").onclick = action(async()=>{
 function setBase() {
   const local = $("source").value === "local";
   $("keyLabel").hidden = local;
+  $("key").placeholder = config.cloud.read_key ? "使用已保存的密钥" : "";
   $("base").value = local ? "http://127.0.0.1:8787/" : config.cloud.url;
 }
 $("source").onchange = setBase;
 async function copy(text) {await navigator.clipboard.writeText(text);show("已复制，请妥善保管");}
 document.querySelectorAll("[data-format]").forEach(b=>b.onclick = action(async()=>{
   const local = $("source").value === "local";
-  const key = local ? config.read : $("key").value.trim();
+  const key = local ? config.read : $("key").value.trim() || ($("base").value === config.cloud.url && config.cloud.read_key);
   if (!key) throw Error("请输入云端读取密钥");
   const u = new URL($("base").value);
   if (u.protocol !== "https:" && !(local && u.origin === "http://127.0.0.1:8787")) throw Error("请使用 HTTPS 地址");

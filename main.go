@@ -16,11 +16,15 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+	"golang.org/x/term"
 )
 
 const adminAddr = "127.0.0.1:8788"
 const publicAddr = "127.0.0.1:8787"
 const usage = `gohomeeasy [-config /etc/gohomeeasy/config.json] COMMAND
+  menu                 打开交互式管理菜单
+  doctor               检查本机服务、代理和订阅
+  version              显示版本
   init                 创建配置与随机密钥
   serve                前台运行（管理 127.0.0.1:8788，订阅 127.0.0.1:8787）
   keys                 显示本机密钥
@@ -30,6 +34,7 @@ const usage = `gohomeeasy [-config /etc/gohomeeasy/config.json] COMMAND
   put < node.json      新建或替换单个节点
   delete ID            删除节点
   cloud < cloud.json   设置云端上报，用 {"url":"","key":""} 停用
+  deploy cf|aws [--apply]  预览云端部署，--apply 新建资源并连接
   sync                 立即重新上报
   box github|cn [manual]  设置下载源，默认自动更新
   box update            检查更新并重载托管服务
@@ -56,11 +61,38 @@ func lock(path string) (*os.File, error) {
 	return f, nil
 }
 func run(path string, args []string) error {
+	if len(args) == 0 && term.IsTerminal(int(os.Stdin.Fd())) {
+		return menuCLI(path)
+	}
 	if len(args) == 0 || args[0] == "help" {
 		fmt.Println(usage)
 		return nil
 	}
 	cmd := args[0]
+	switch cmd {
+	case "version":
+		fmt.Println(version)
+		return nil
+	case "menu":
+		return menuCLI(path)
+	case "deploy":
+		if len(args) < 2 || len(args) > 3 || len(args) == 3 && args[2] != "--apply" {
+			return errors.New(usage)
+		}
+		m := &menu{path: path, output: os.Stdout, client: localClient()}
+		if len(args) == 3 {
+			if e := m.refresh(); e != nil {
+				return e
+			}
+		}
+		return m.provision(args[1], false, len(args) == 3)
+	case "doctor":
+		m := &menu{path: path, output: os.Stdout, client: localClient()}
+		if e := m.refresh(); e != nil {
+			return e
+		}
+		return m.doctor()
+	}
 	if cmd == "platform" {
 		fmt.Println(platform())
 		return nil
@@ -149,7 +181,7 @@ func run(path string, args []string) error {
 		return e
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Admin)
-	client := http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := localClient()
 	res, e := client.Do(req)
 	if e != nil {
 		return errors.New("管理服务不可用，请先运行 serve")

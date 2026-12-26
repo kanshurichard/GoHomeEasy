@@ -19,6 +19,12 @@ umask 022
 mkdir -p "$(dirname "$bin")"
 umask 077
 mkdir -p /etc/gohomeeasy
+for item in /etc/gohomeeasy /etc/gohomeeasy/config.json /etc/gohomeeasy/config.json.lock; do
+    if [ -L "$item" ]; then
+        echo "Refusing a symlink at $item. Use a mounted directory for external storage." >&2
+        exit 1
+    fi
+done
 chmod 700 /etc/gohomeeasy
 tmp="$bin.new.$$"
 trap 'rm -f "$tmp"' EXIT
@@ -36,9 +42,9 @@ if ! id gohomeeasy >/dev/null 2>&1; then
     fi
 fi
 if id gohomeeasy >/dev/null 2>&1; then
-    chown gohomeeasy /etc/gohomeeasy /etc/gohomeeasy/config.json
+    chown -h gohomeeasy /etc/gohomeeasy /etc/gohomeeasy/config.json
     if [ -e /etc/gohomeeasy/config.json.lock ]; then
-        chown gohomeeasy /etc/gohomeeasy/config.json.lock
+        chown -h gohomeeasy /etc/gohomeeasy/config.json.lock
     fi
 elif [ "$service" = systemd ]; then
     echo "Create the system user gohomeeasy and rerun." >&2; exit 1
@@ -59,7 +65,9 @@ else
 fi
 for i in 1 2 3 4 5; do
     if "$bin" status >/dev/null 2>&1; then
-        echo "Ready. Run gohomeeasy keys. Admin via SSH tunnel on 127.0.0.1:8788."
+        shortcut=${bin%/*}/ghe
+        if [ ! -e "$shortcut" ] && [ ! -L "$shortcut" ]; then ln -s "$bin" "$shortcut"; fi
+        echo "✓ 服务已启动。输入 gohomeeasy 打开管理菜单，输入 gohomeeasy doctor 进行诊断。"
         exit 0
     fi
     sleep 1

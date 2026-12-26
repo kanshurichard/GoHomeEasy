@@ -1,0 +1,53 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Private GoHomeEasy subscription endpoint with application-level bearer keys",
+  "Parameters": {
+    "WriteKey": {"Type":"String", "NoEcho":true, "MinLength":32},
+    "ReadKey": {"Type":"String", "NoEcho":true, "MinLength":32}
+  },
+  "Resources": {
+    "Subscriptions": {
+      "Type":"AWS::DynamoDB::Table",
+      "Properties":{
+        "BillingMode":"PAY_PER_REQUEST",
+        "AttributeDefinitions":[{"AttributeName":"id","AttributeType":"S"}],
+        "KeySchema":[{"AttributeName":"id","KeyType":"HASH"}]
+      }
+    },
+    "WorkerRole":{
+      "Type":"AWS::IAM::Role",
+      "Properties":{
+        "AssumeRolePolicyDocument":{"Version":"2012-10-17","Statement":[
+          {"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]},
+        "Policies":[{"PolicyName":"SingleTable","PolicyDocument":{"Version":"2012-10-17","Statement":[
+          {"Effect":"Allow","Action":["dynamodb:GetItem","dynamodb:UpdateItem"],"Resource":{"Fn::GetAtt":["Subscriptions","Arn"]}}
+        ]}}]
+      }
+    },
+    "Worker":{
+      "Type":"AWS::Lambda::Function",
+      "Properties":{
+        "Role":{"Fn::GetAtt":["WorkerRole","Arn"]},
+        "Handler":"index.handler","Runtime":"nodejs24.x","Timeout":10,
+        "Environment":{"Variables":{
+          "SECRET_KEY":{"Ref":"WriteKey"},"READ_KEY":{"Ref":"ReadKey"},"TABLE_NAME":{"Ref":"Subscriptions"}}},
+        "Code":{"ZipFile":"__CODE__"}
+      }
+    },
+    "Endpoint":{
+      "Type":"AWS::ApiGatewayV2::Api",
+      "Properties":{
+        "Name":{"Ref":"AWS::StackName"},"ProtocolType":"HTTP",
+        "Target":{"Fn::GetAtt":["Worker","Arn"]},"RouteKey":"$default"
+      }
+    },
+    "AllowInvoke":{
+      "Type":"AWS::Lambda::Permission",
+      "Properties":{
+        "Action":"lambda:InvokeFunction","FunctionName":{"Ref":"Worker"},"Principal":"apigateway.amazonaws.com",
+        "SourceArn":{"Fn::Sub":"arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Endpoint}/*"}
+      }
+    }
+  },
+  "Outputs":{"URL":{"Value":{"Fn::GetAtt":["Endpoint","ApiEndpoint"]}}}
+}
