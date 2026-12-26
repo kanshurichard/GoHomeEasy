@@ -1,0 +1,204 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+const adminAddr = "127.0.0.1:8788"
+const publicAddr = "127.0.0.1:8787"
+const usage = `gohomeeasy [-config /etc/gohomeeasy/config.json] COMMAND
+  init                 创建配置与随机密钥
+  serve                前台运行（管理 127.0.0.1:8788，订阅 127.0.0.1:8787）
+  keys                 显示本机密钥
+  platform             显示本机 sing-box 下载架构，无需启动服务
+  nat [host:port]      检测 UDP NAT 类型，无需启动服务
+  status | list        映射状态与云端同步结果
+  put < node.json      新建或替换单个节点
+  delete ID            删除节点
+  cloud < cloud.json   设置云端上报，用 {"url":"","key":""} 停用
+  sync                 立即重新上报
+  box github|cn [manual]  设置下载源，默认自动更新
+  box update            检查更新并重载托管服务
+  rotate admin|read|write  轮换指定密钥`
+
+func main() {
+	flag.Usage = func() { fmt.Fprintln(os.Stderr, usage) }
+	path := flag.String("config", "/etc/gohomeeasy/config.json", "configuration path")
+	flag.Parse()
+	if err := run(*path, flag.Args()); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+func lock(path string) (*os.File, error) {
+	f, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB) != nil {
+		f.Close()
+		return nil, errors.New("配置已在使用")
+	}
+	return f, nil
+}
+func run(path string, args []string) error {
+	if len(args) == 0 || args[0] == "help" {
+		fmt.Println(usage)
+		return nil
+	}
+	cmd := args[0]
+	if cmd == "platform" {
+		fmt.Println(platform())
+		return nil
+	}
+	if cmd == "nat" {
+		server := defaultProbe
+		if len(args) > 2 {
+			return errors.New(usage)
+		}
+		if len(args) == 2 {
+			server = args[1]
+		}
+		natCLI(server)
+		return nil
+	}
+	if cmd == "init" || cmd == "serve" {
+		if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
+			return e
+		}
+		f, e := lock(path)
+		if e != nil {
+			return e
+		}
+		defer f.Close()
+		if cmd == "init" {
+			if _, e = os.Lstat(path); !os.IsNotExist(e) {
+				return errors.New("配置已存在或不可访问")
+			}
+			if e = save(path, defaults()); e != nil {
+				return e
+			}
+			cmd = "keys"
+		}
+	}
+	c, e := load(path)
+	if e != nil {
+		return e
+	}
+	switch cmd {
+	case "keys":
+		fmt.Printf("Admin: %s\nRead:  %s\nWrite: %s\n", c.Admin, c.Read, c.Write)
+		return nil
+	case "serve":
+		return serve(path, c)
+	}
+	method, route := "GET", "status"
+	var body io.Reader
+	switch cmd {
+	case "status", "list":
+	case "box":
+		if len(args) == 2 && args[1] == "update" {
+			method, route = "POST", "box/update"
+			break
+		}
+		if len(args) < 2 || len(args) > 3 || len(args) == 3 && args[2] != "manual" || args[1] != "github" && args[1] != "cn" {
+			return errors.New(usage)
+		}
+		method, route = "PUT", "box"
+		body = bytes.NewBufferString(fmt.Sprintf(`{"source":"%s","manual":%t}`, args[1], len(args) == 3))
+	case "put", "cloud":
+		method = "PUT"
+		route = "node"
+		if cmd == "cloud" {
+			route = "cloud"
+		}
+		b, err := io.ReadAll(io.LimitReader(os.Stdin, 16385))
+		if err != nil || len(b) > 16384 {
+			return errors.New("输入无效或超过 16 KiB")
+		}
+		body = bytes.NewReader(b)
+	case "delete", "rotate":
+		if len(args) != 2 || !idPattern.MatchString(args[1]) {
+			return errors.New(usage)
+		}
+		method, route = "DELETE", "node/"+args[1]
+		if cmd == "rotate" {
+			method, route = "POST", "rotate/"+args[1]
+		}
+	case "sync":
+		method, route = "POST", "sync"
+	default:
+		return errors.New(usage)
+	}
+	req, e := http.NewRequest(method, "http://"+adminAddr+"/api/"+route, body)
+	if e != nil {
+		return e
+	}
+	req.Header.Set("Authorization", "Bearer "+c.Admin)
+	client := http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, e := client.Do(req)
+	if e != nil {
+		return errors.New("管理服务不可用，请先运行 serve")
+	}
+	defer res.Body.Close()
+	b, e := io.ReadAll(io.LimitReader(res.Body, 65536))
+	if e != nil {
+		return e
+	}
+	if res.StatusCode != 200 && res.StatusCode != 204 {
+		return fmt.Errorf("HTTP %d %s", res.StatusCode, b)
+	}
+	if len(b) > 0 {
+		fmt.Print(string(b))
+	} else {
+		fmt.Println("OK")
+	}
+	return nil
+}
+func server(h http.Handler) *http.Server {
+	return &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
+}
+func serve(path string, c Config) error {
+	admin, e := net.Listen("tcp4", adminAddr)
+	if e != nil {
+		return e
+	}
+	defer admin.Close()
+	public, e := net.Listen("tcp4", publicAddr)
+	if e != nil {
+		return e
+	}
+	defer public.Close()
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	a := newApp(ctx, path, c)
+	defer func() { stop(); <-a.boxDone }()
+	errors := make(chan error, 2)
+	s1, s2 := server(a.admin()), server(a.public())
+	go func() { errors <- s1.Serve(admin) }()
+	go func() { errors <- s2.Serve(public) }()
+	fmt.Println("GoHomeEasy · http://" + adminAddr)
+	select {
+	case <-ctx.Done():
+	case err := <-errors:
+		return err
+	}
+	timeout, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	s1.Shutdown(timeout)
+	return s2.Shutdown(timeout)
+}

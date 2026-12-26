@@ -1,0 +1,6 @@
+/dist/
+/config.json
+/config.json.lock
+/gohomeeasy
+/GoHomeEasy
+.DS_Store

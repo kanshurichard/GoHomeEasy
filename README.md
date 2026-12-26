@@ -1,213 +1,124 @@
-# 🚀 GoHomeEasy
+# GoHomeEasy
 
-## English | [中文](README_CN.md)
+English · [中文安装与迁移指南](README_CN.md)
 
-**GoHomeEasy** is a Serverless-based (Cloudflare Workers / AWS Lambda) Shadowsocks/Clash subscription management tool, designed for **home broadband users without a public IP**.
+Keep a home proxy subscription in sync with changing public addresses and ports. Run the Go service on OpenWrt or Linux, or keep using Lucky directly with a Cloudflare Worker or AWS Lambda. Use managed **sing-box** for automatic server installation and updates, or keep an existing authenticated proxy. GoHomeEasy maintains STUN mappings and publishes subscription links.
 
-It leverages **Lucky's NAT traversal** capabilities combined with Serverless automated subscription updates, allowing you to **directly access your home LAN from anywhere (office, mobile network)** without manually updating dynamic IPs and ports.
+## Quick start
 
----
+For automatic selection, run `sh install-linux.sh` as root in a trusted Linux package directory containing SHA256SUMS and the target archive. On storage-constrained routers first run `sh install-linux.sh --print` to identify the one archive to copy. After installation run `gohomeeasy keys` and skip to step 3. To install manually, follow all steps below.
 
-## 🌟 **Why GoHomeEasy?**
+1. Check `uname -m` and choose a matching package. Use amd64 for x86_64, arm64 for aarch64, armv7 for armv7l and 386 for i686. Check firmware endianness for MIPS (mipsle for mipsel). ARM32 and MIPS packages use software floating point. Verify SHA256SUMS, available flash space, CA roots and system time. Extract in a private directory.
+2. On the router, run the following as root. Substitute your architecture.
 
-✅ **Home Broadband Savior**: Access NAS, soft routers, and PCs remotely without a public IP.
-
-✅ **Automated**: Automatically updates subscriptions via Lucky Webhook when your home IP changes.
-
-✅ **Secure**: Supports API Key authentication to prevent unauthorized scanning.
-
-✅ **Serverless**: No server required. Cloudflare Workers offers a generous free tier that is usually sufficient for personal use.
-
-### Platform Comparison
-
-| Feature | **Cloudflare Workers (Recommended)** 🏆 | **AWS Lambda** |
-| :--- | :--- | :--- |
-| **Ease of Use** | ⭐⭐⭐⭐⭐ (Very Simple) | ⭐⭐⭐ (Slightly Complex) |
-| **Cost** | **Free** (100k requests/day) | **Free** (1M requests/month) |
-| **Network** | 🌍 Global access except Chinese Mainland | 🇨🇳 Not blocked by Mainland China |
-
----
-
-## ⚙️ **Prerequisites**
-
-1.  **Home Server/Router**: Running OpenWrt or Linux.
-2.  **Shadowsocks Server**: Recommended **PassWall2** or **Shadowsocks-Libev** on OpenWrt.
-3.  **Lucky NAT Traversal**: Installed and configured for STUN traversal ([Lucky Official Site](https://lucky666.cn)), ensuring successful traversal visibility.
-4.  **Cloud Account**:
-      * **Cloudflare Account** (Recommended): For deploying Workers.
-      * *Or* AWS Account: For deploying Lambda.
-5.  **Client**: iOS/MacOS Shadowrocket or other clients supporting SS/Clash subscriptions.
-
----
-
-## 💻 **Step 1: Configure Home Shadowsocks Server**
-
-*Example using OpenWrt Passwall2:*
-
-1.  **Add Node**: Click "Add" in the "Server" tab.
-2.  **Configure Parameters**:
-      * **Type**: Shadowsocks (Sing-Box core recommended).
-      * **Listening Port**: `8000` (or others).
-      * **Encryption**: `chacha20-ietf-poly1305` recommended.
-      * **Password**: Set a strong password.
-      * **LAN Access**: **Must Check** (allows remote access to home LAN devices).
-3.  **Save and Apply**.
-
----
-
-## ☁️ **Step 2: Deploy Cloud Subscription Service**
-
-### 🏆 **Plan A: Cloudflare Workers (Recommended)**
-
-This is the easiest method. No servers to manage, and it's free.
-
-#### **1. Create KV Namespace**
-
-1.  Log in to [Cloudflare Dashboard](https://dash.cloudflare.com/).
-2.  Go to `Workers & Pages` -> `KV`.
-3.  Create a namespace named `GoHomeEasy_KV`.
-
-#### **2. Create Worker**
-
-1.  Go to `Workers & Pages` -> `Overview` -> `Create application` -> `Create Worker`.
-2.  Name it `GoHomeEasy`.
-3.  Click `Deploy`.
-
-#### **3. Edit Code**
-
-1.  Click `Edit code`.
-2.  Copy the content of `GoHomeEasy_CF_SS.js` (for Shadowsocks) or `GoHomeEasy_CF_Clash.js` (for Clash) from this repository.
-    *   *Note: Choose the file based on the subscription format you need.*
-3.  Replace the code in the editor.
-4.  Modify `const SECRET_KEY = "your_secret_key";` with your own secure key.
-
-#### **4. Bind KV Namespace**
-
-1.  Go back to the Worker's `Settings` -> `Variables` (or `Bindings`).
-2.  Under `KV Namespace Bindings`, click `Add binding`.
-3.  **Variable name**: `KV_NAMESPACE`.
-4.  **KV Namespace**: Select `GoHomeEasy_KV`.
-5.  **Deploy**.
-
----
-
-### **Plan B: AWS Lambda (For Mainland China)**
-
-If you prefer AWS or need a specific region.
-
-#### **1. Create DynamoDB Table**
-
-1.  Log in to [AWS Console](https://console.aws.amazon.com/), select a region (e.g., Singapore).
-2.  Go to **DynamoDB** -> **Create table**.
-3.  **Table name**: `Subscription`.
-4.  **Partition key**: `id` (String).
-5.  **Create table**.
-
-#### **2. Create Lambda Function**
-
-1.  Go to **Lambda** -> **Create function**.
-2.  **Function name**: `GoHomeEasy`.
-3.  **Runtime**: `Node.js 24.x` (or newer).
-4.  **Create function**.
-
-#### **3. Write Code**
-
-1.  Replace `index.mjs` content with contents in `GoHomeEasy_AWS_SS.js` or `GoHomeEasy_AWS_Clash.js`.
-2.  **Deploy**.
-
-#### **4. Permission & Environment Variables**
-
-1.  **Environment Variables**:
-      * `SECRET_KEY`: Your API key.
-      * `TABLE_NAME`: `Subscription`.
-2.  **Permissions**:
-      * Add `DynamoDB` permissions (`PutItem`, `GetItem`) to the Lambda's execution role.
-
-#### **5. Create API Gateway**
-
-1.  **Add trigger** -> **API Gateway**.
-2.  **Create a new API** -> **HTTP API** -> **Security: Open**.
-3.  Get the **API Endpoint**.
-
----
-
-## 🔗 **Step 3: Configure Lucky Webhook**
-
-Enable **Webhook** in Lucky STUN rules.
-
-### **1. Webhook URL (POST)**
-
-*   🏆 **Cloudflare Users**:
-    ```text
-    https://your-worker-name.your-subdomain.workers.dev/
-    ```
-*   ☁️ **AWS Users**:
-    ```text
-    https://your-api-id.execute-api.region.amazonaws.com/default/GoHomeEasy
-    ```
-
-### **2. Request Headers**
-
-```text
-Content-Type: application/json
-Authorization: Bearer YOUR_SECRET_KEY
+```sh
+tar xzf gohomeeasy-linux-amd64.tar.gz
+cd gohomeeasy-linux-amd64
+./gohomeeasy nat
+sh install.sh
+gohomeeasy keys
 ```
 
-### **3. Request Body**
+The installer enables and starts procd or systemd and preserves existing configuration. It tries to create a dedicated gohomeeasy account. Minimal OpenWrt systems without account tools fall back to root with a warning. Create a dedicated user before installation where possible. For other init systems run `./gohomeeasy init` once, then `./gohomeeasy serve`. Place `-config /private/path/config.json` before the command to override the default /etc/gohomeeasy/config.json (0600).
 
-Lucky automatically replaces `#{ip}` and `#{port}`.
+3. Open an SSH tunnel on your computer, substituting the router address.
+
+```sh
+ssh -N -L 127.0.0.1:8788:127.0.0.1:8788 root@192.168.1.1
+```
+
+4. Open [the local admin page](http://127.0.0.1:8788) and use the Admin key. The Chinese UI has tabs for nodes, sing-box, NAT testing, cloud uploads and subscriptions/Lucky. Reloading requires login again. Keep the admin listener private. Never expose port 8788 through a reverse proxy or WAN.
+5. Add up to 64 uniquely named nodes using the UI or CLI. For off-site access, upload to your own HTTPS endpoint or expose only subscription GET requests through your own HTTPS reverse proxy to 127.0.0.1:8787. Disable query logging. Your phone needs to reach the subscription URL before connecting to the proxy.
+
+## Managed sing-box
+
+Select the GitHub release source or the optional third-party ghproxy.net mirror in the sing-box tab before enabling a managed node. No automatic switching between sources. The service detects its **deployment machine** using the Linux kernel architecture and the running Go ABI, including MIPS endianness and soft float. Check the result with `gohomeeasy platform`; the browser architecture is irrelevant.
+
+Choose the built-in server in the node form. SS with a blank password generates a random secret. UUIDs can also be generated. Example node.json:
 
 ```json
-{
-  "ip": "#{ip}",
-  "port": "#{port}",
-  "method": "chacha20-ietf-poly1305",
-  "password": "YOUR_SHADOWSOCKS_PASSWORD"
-}
+{"id":"home","managed":true,"type":"ss","mode":"tcp","bind":18001,"target":28001,"stun":"stun.nextcloud.com:3478"}
 ```
 
-> **Note**: `method` and `password` must match your server settings.
+The first managed node triggers installation. TCP and UDP traversal modes use loopback for the managed inbound. Static and Lucky modes listen on all IPv4 interfaces on target, so review firewall rules. Managed Trojan, Hysteria2, VLESS and TLS-enabled VMess need a certificate chain and private key named after the node ID in the config directory, e.g. home.crt and home.key. Protect keys (0600) and grant the service user read access. Configure sni to match the certificate. Proxy credentials grant network access including the home LAN.
 
----
+Use `gohomeeasy box github` or `gohomeeasy box cn` with optional trailing `manual` to disable periodic updates. Use `gohomeeasy box update` to check and reload. By default, the service starts with its verified cache, checks [official stable releases](https://github.com/SagerNet/sing-box/releases/latest) at startup and every 24 hours, and verifies the [GitHub asset SHA-256](https://docs.github.com/en/rest/releases/assets) independently of the selected mirror. When the API is unavailable it uses the bundled v1.14.11 manifest without downgrading and reports that freshness is unknown. Reserve 250 MiB free for staging and rollback in the configuration filesystem. Check [upstream license and source](https://github.com/SagerNet/sing-box).
 
-## 📥 **Step 4: Client Subscription (Shadowrocket)**
+The core checks configuration via stdin before launch. Failed candidate starts trigger an attempt to restore the previous binary. All managed nodes share one process, so changes or a bad configuration can interrupt all managed nodes. Removing the last managed node stops the process and preserves the cache.
 
-### **1. Add Subscription**
+## NAT and forwarding
 
-*   🏆 **Cloudflare Users**:
-    ```text
-    https://your-worker...workers.dev/?api_key=YOUR_SECRET_KEY
-    ```
-*   ☁️ **AWS Users**:
-    ```text
-    https://your-api...amazonaws.com/default/GoHomeEasy?api_key=YOUR_SECRET_KEY
-    ```
+Run `gohomeeasy nat` without a config or daemon, or choose a server with `gohomeeasy nat stun.miwifi.com:3478`. The default is stun.voipgate.com:3478. The web UI streams the same diagnostic steps. The selected STUN service sees your source address and port. Use trusted services.
 
-### **2. Routing Rules (Crucial)**
+The test covers IPv4 UDP on the current path. It follows [RFC 5780 section 4](https://www.rfc-editor.org/rfc/rfc5780.html#section-4), checking filtering before contacting alternate endpoints, then comparing repeated mappings across two IPs and two ports on one socket.
 
-To ensure only home traffic goes through this proxy:
+- NAT1, NAT2 and NAT3 indicate independent mapping. Try traversal and verify from a separate network. Restrictive filters can require coordinated punching with the remote peer, which is outside this service.
+- NAT4 means destination-dependent mapping. This UDP path cannot use a single STUN mapping for inbound access. Confirm on a single WAN and check router SNAT, port randomization and upstream NAT. Where readable, the tool checks matching /proc/net/nf_conntrack entries for local source rewriting and flags suspected false NAT4. It never changes firewall rules.
+- Timeouts, missing alternate endpoints and changing public IPs are inconclusive. Filtering timeouts with successful direct checks may indicate NAT3 or a local firewall. Tests do not determine TCP behavior or globally disable nodes on other paths.
 
-1.  **Config** -> **Rules** -> **Add Rule**.
-2.  **Type**: `IP-CIDR`.
-3.  **Value**: `192.168.1.0/24` (Match your home subnet).
-4.  **Policy**: Select `GoHomeEasy` (the subscription group).
-5.  **Save**.
+For built-in STUN select tcp or udp, a server supporting that transport, a unique external listening port and an authenticated local proxy port. The relay listens on all IPv4 interfaces and forwards to 127.0.0.1. Only allow the necessary traffic in your firewall. Never point it at administrative services or a proxy that trusts localhost without authentication. Bindings refresh every 20 seconds. No TURN relay is included. A mapping alone does not prove inbound connectivity.
 
-### **3. Subnet Conflict (Optional)**
+## Nodes and CLI
 
-If your current network is also `192.168.1.x`:
-*   **Recommended**: Change your home router subnet to something distinct like `192.168.50.x`.
-*   **Alternative**: In Shadowrocket Settings -> **On Demand**, enable **Route Includes Local Network**.
+Use a running daemon for these commands. Supply secrets through stdin or private files. A put replaces one node by ID. Use keys to view credentials. Rotate admin, read or write separately and update affected clients.
 
----
+```sh
+gohomeeasy status
+gohomeeasy put < node.json
+gohomeeasy cloud < cloud.json
+gohomeeasy sync
+gohomeeasy delete home
+gohomeeasy rotate read
+```
 
-## 🛡 **FAQ**
+Example node.json
 
-**Q: Is Cloudflare Workers free?**
-A: Yes, the free tier allows 100,000 requests per day, which is more than enough for personal use.
+```json
+{"id":"home","name":"Home","type":"ss","password":"replace-me","mode":"tcp","bind":18001,"target":8000,"stun":"stun.nextcloud.com:3478"}
+```
 
-**Q: Why isn't the subscription updating?**
-A: Check the logs (Cloudflare Worker logs or AWS CloudWatch). Common issues include mismatched `SECRET_KEY` or incorrect permissions (DynamoDB/KV).
+Use mode static with ip and port for fixed addresses or DDNS. Use mode lucky to wait for a webhook. On the same host POST JSON to http://127.0.0.1:8787/ with Authorization header `Bearer LOCAL_WRITE_KEY` and body `{"id":"home","ip":"#{ip}","port":"#{port}"}`. The UI generates these values. Full legacy payloads can create Lucky nodes on the fly.
 
-**Q: Cannot connect at home?**
-A: Ensure Lucky STUN is working (TCP) and getting a public IP. Some corporate networks block non-standard ports; try using Lucky's port mapping to standard ports if possible.
+| Type | Configuration |
+| --- | --- |
+| ss | password, method defaults to chacha20-ietf-poly1305. One built-in relay maps one transport |
+| trojan | password, TCP with TLS |
+| vless, vmess | uuid, TCP, set tls to true for TLS (recommended), VMess alterId 0 |
+| hysteria2 | password, QUIC over UDP |
+
+Use sni matching your certificate when the address changes. Advanced options such as Reality, WS, gRPC and plugins are outside the current profile. Use a compatible client and route only your home subnets through the proxy.
+
+## Cloud setup and migration
+
+Choose one standalone script from the repository root. SS defaults to generic Base64 links and Clash defaults to a YAML proxies list for Mihomo. Both support all five node types.
+
+- Cloudflare Workers: paste GoHomeEasy_CF_SS.js or GoHomeEasy_CF_Clash.js, bind KV_NAMESPACE and move any previously hardcoded key to a Worker Secret. [KV reads can lag across locations](https://developers.cloudflare.com/kv/concepts/how-kv-works/).
+- AWS Lambda: paste GoHomeEasy_AWS_SS.js or GoHomeEasy_AWS_Clash.js into index.mjs on Node.js 24.x with index.handler. Use API Gateway for GET and POST at the same URL. Set TABLE_NAME to a DynamoDB table (default Subscription) with a string partition key id. Grant GetItem and [UpdateItem](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.UpdateExpressions.html) on this table. Older PutItem-only writers need a permission change.
+
+Set SECRET_KEY for writes and READ_KEY for reads. Generate each independently with `openssl rand -hex 32`. For legacy deployments omitting READ_KEY falls back to SECRET_KEY and grants write capability to anyone who has the subscription. Separate them for new deployments.
+
+For router uploads enter your HTTPS URL and SECRET_KEY in the UI or supply cloud.json as `{"url":"https://example.workers.dev/","key":"replace-with-cloud-write-key"}`. Use empty strings to disconnect. Each upload replaces the router snapshot, including credentials, and retries failures after 30 seconds. Use one router per cloud instance. Disconnecting leaves remote data intact. Protect local files, cloud storage and backups as plaintext credentials.
+
+Lucky can still POST directly to the original cloud URL with Content-Type application/json and Authorization `Bearer YOUR_SECRET_KEY`. Give each rule a unique id and name.
+
+```json
+{"id":"home","name":"Home","ip":"#{ip}","port":"#{port}","method":"chacha20-ietf-poly1305","password":"replace-me"}
+```
+
+The legacy default id is default and type defaults to ss. Direct cloud updates require full credentials. POST `{"id":"home","delete":true}` to remove a direct entry. Direct entries override router entries with matching IDs. Duplicate names produce HTTP 409. Before the first new write, legacy data can be read in its original format. Back up and replay existing rules after upgrading.
+
+Subscribe with `https://your-endpoint/?api_key=READ_KEY&format=base64`, substituting the actual key. Formats raw and clash are also supported. Use Bearer authorization instead of query keys where available. The local subscription endpoint uses the local Read key. Empty subscriptions return HTTP 204.
+
+## Development
+
+Go 1.23+ and Node.js 24. Regenerate all standalone scripts with `node cloud/build.mjs` after editing cloud/. The tests use local STUN peers, mock storage and a test HTTPS endpoint. Validate the actual firmware, cloud deployment and inbound connectivity separately.
+
+```sh
+go vet ./...
+go test -race ./...
+node cloud/build.mjs --check
+node --test cloud/test.mjs
+sh deploy/build.sh dist
+```
+
+Pass architecture names after dist to build a subset. Restart with `/etc/init.d/gohomeeasy restart` or `systemctl restart gohomeeasy`. Inspect logread or journalctl -u gohomeeasy.

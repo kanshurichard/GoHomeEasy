@@ -1,219 +1,132 @@
-# 🚀 GoHomeEasy
+# GoHomeEasy
 
-## [English](README.md) | 中文
+[English](README.md) · 中文
 
-**GoHomeEasy** 是一个基于 Serverless (AWS Lambda / Cloudflare Workers) 的 Shadowsocks/Clash 订阅管理工具，专为 **没有公网 IP 的家庭宽带用户** 设计。
+让手机在外面刷新一次订阅就能拿到家里的最新地址和端口。支持 OpenWrt、常见 Linux、Cloudflare Workers 和 AWS Lambda。可以让 GoHomeEasy 自动安装、运行和更新 **sing-box 服务端**，也可以继续使用已有的 PassWall2、sing-box 或其他已开启认证的代理。
 
-它利用 **Lucky 提供的内网穿透**，结合 Serverless 自动更新订阅，让你可以在 **任何地方（公司、以及手机移动网络）直连访问家庭局域网**，无需手动频繁更换动态 IP 和端口。
+| 家里的网络 | 选择 |
+| --- | --- |
+| 已有 Lucky，只想升级订阅 | 直接看下文「云端与旧版迁移」，无需安装路由器后端 |
+| 希望去掉 Lucky | 在路由器安装，先测 NAT，添加内置 STUN 节点 |
+| 已有公网地址、DDNS 或手工端口映射 | 添加固定地址节点，可按需启用云端 |
+| 想集中管理多条线路 | 一台后端最多管理 64 个节点，可混用三种来源 |
 
------
+## 安装与登录
 
-## 🌟 **为什么选择 GoHomeEasy？**
+**自动选包** · 如果设备空间充足，将完整 Linux 目录放在设备的私有目录中，进入目录运行 `sh install-linux.sh` 即可自动识别架构、核对 SHA256SUMS 并安装。空间紧张时只复制 install-linux.sh，运行 `sh install-linux.sh --print` 查看需要的文件名，再复制对应压缩包和 SHA256SUMS，运行安装脚本。请从可信来源获取安装脚本和校验清单。安装完成后运行 `gohomeeasy keys`，跳至第 3 步。也可以按下面的步骤手动选包。
 
-✅ **家庭宽带神器**：适合无公网 IP 环境，远程访问 NAS、软路由、PC。
+1. 在路由器上运行 `uname -m`。常用对应关系为 x86_64 → amd64、aarch64 → arm64、armv7l → armv7、armv6l → armv6、i686 → 386。MIPS 需查看固件架构，`mipsel` 选 mipsle，大端选 mips。安装包采用静态编译，ARM 32 位和 MIPS 使用软浮点。请先确认闪存空间、系统时间和 HTTPS 根证书。
+2. 校验 SHA256SUMS，把匹配的 tar.gz 复制到设备的私有临时目录。以下用 amd64 举例，以 root 身份执行。
 
-✅ **自动化**：配合 Lucky Webhook，家中 IP 变动后自动更新订阅。
-
-✅ **安全**：支持 API Key 认证，防止恶意扫描。
-
-✅ **无需服务器**：基于 Serverless 架构，免费额度通常足够个人使用。
-
-### 🇨🇳 **中国大陆用户特别推荐**
-
-| 特性 | **AWS Lambda (推荐)** 🏆 | **Cloudflare Workers** |
-| :--- | :--- | :--- |
-| **国内访问** | **✅ 直连 (速度快/稳)** | ❌ `workers.dev` 被墙 (需自备域名优选IP) |
-| **部署难度** | ⭐⭐⭐ (稍繁琐) | ⭐ (极简) |
-| **成本** | **免费** (每月100万次请求) | **免费** (每日10万次请求) |
-
------
-
-## ⚙️ **部署前置条件**
-
-1.  **家庭服务器/软路由**：安装 OpenWrt 或 Linux。
-2.  **Shadowsocks 服务端**：推荐 OpenWrt 的 **PassWall2** 或 **Shadowsocks-Libev**。
-3.  **Lucky 内网穿透**：已安装并配置好 STUN 穿透（[Lucky官网](https://lucky666.cn)），能够显示穿透成功。
-4.  **云账号**：
-      * **AWS 账号** (推荐)：用于部署 Lambda。
-      * *或* Cloudflare 账号：用于部署 Workers。
-5.  **客户端**：iOS/MacOS Shadowrocket (小火箭) 或其他支持 SS/Clash 订阅的客户端。
-
------
-
-## 💻 **第一步：配置家庭 Shadowsocks 服务器**
-
-*以 OpenWrt Passwall2 为例：*
-
-1.  **添加节点**：在“服务器端”点击“添加”。
-2.  **配置参数**：
-      * **类型**：Shadowsocks (推荐 Sing-Box 核心)。
-      * **监听端口**：`8000` (或其他)。
-      * **加密方式**：推荐 `chacha20-ietf-poly1305`。
-      * **密码**：设置一个强密码。
-      * **局域网访问**：**务必勾选** (允许远程访问家庭内网设备)。
-3.  **保存并启用**。
-
------
-
-## ☁️ **第二步：部署云端订阅服务 (二选一)**
-
-### 🏆 **方案 A：AWS Lambda (国内直连推荐)**
-
-此方案利用 AWS API Gateway + Lambda + DynamoDB，国内网络可直接访问 API，稳定性极佳。
-
-#### **1. 创建 DynamoDB 表 (存储数据)**
-
-1.  登录 [AWS Console](https://console.aws.amazon.com/)，选择一个区域（**推荐新加坡**），搜索并进入 **DynamoDB**。
-2.  点击 **Create table（创建表）**。
-3.  **Table name（表名）**: 输入 `Subscription`。
-4.  **Partition key（分区键）**: 输入 `id` (类型选择 String)。
-5.  其他保持默认，点击 **Create table（创建表）**。
-
-#### **2. 创建 Lambda 函数**
-
-1.  搜索并进入 **Lambda** 服务，请确保此时AWS与刚刚设置数据库时位于同一区域（如新加坡）。
-2.  点击 **Create function（创建函数）** -\> **Author from scratch**。
-3.  **Function name（函数名）**: `GoHomeEasy`。
-4.  **Runtime（运行时）**: 选择 `Node.js 24.x`（或更新的版本）。
-5.  点击 **Create function（创建函数）**。
-
-#### **3. 编写代码 & 安装依赖**
-
-由于 Lambda 需要 AWS SDK，我们直接使用控制台编辑：
-
-1.  在代码源文件列表，将 `index.mjs` 的内容替换为以下代码：
-
-- 如需Shadowsocks格式的订阅——`GoHomeEasy_AWS_SS.js`
-- 如需Clash格式的订阅——`GoHomeEasy_AWS_Clash.js`
-
-2.  点击 **Deploy（部署）** 保存。
-
-#### **4. 配置权限与环境变量**
-
-1.  **环境变量**：
-      * 点击 **Configuration（配置）** -\> **Environment variables（环境变量）** -\> **Edit（编辑）**。
-      * 添加 `SECRET_KEY`: 设置你的 API 密钥（如 `my_secret_123`）。
-      * 添加 `TABLE_NAME`: `Subscription`。
-2.  **IAM 权限**：
-      * 点击 **Configuration（配置）** -\> **Permissions（权限）** -\> 点击 Role 名称。
-      * 在 IAM 控制台，点击 **Add permissions（添加权限）** -\> **Create inline policy（创建内联策略）**。
-      * 选择 Service: **DynamoDB**。
-      * Actions: 勾选 `PutItem` 和 `GetItem`。
-      * Resources: 指定你的表 ARN。
-      * 保存策略。
-
-#### **5. 创建 API 网关 (获取 URL)**
-
-1.  回到 Lambda 页面，点击 **Add trigger**。
-2.  选择 **API Gateway**。
-3.  **Create a new API** -\> **HTTP API**。
-4.  Security: **Open** (我们在代码里验证 Key)。
-5.  创建后，复制 **API Endpoint**，例如：`https://xyz.execute-api.ap-northeast-1.amazonaws.com/default/GoHomeEasy`。
-
------
-
-### **方案 B：Cloudflare Workers (海外用户/已有域名)**
-
-适合中国大陆以外用户，或拥有托管在 Cloudflare 的域名并懂得如何设置路由的中国大陆用户。
-
-1.  登录 **[Cloudflare Dashboard](https://dash.cloudflare.com/)**。
-2.  **创建 KV**：在 `Workers & Pages` -\> `KV` 中创建命名空间 `GoHomeEasy_KV`。
-3.  **创建 Worker**：
-      * 新建 Worker，命名为 `GoHomeEasy`。
-      * 将项目中的 `GoHomeEasy_SS.js` 代码复制进去。
-      * 修改代码中的 `SECRET_KEY`。
-4.  **绑定 KV**：
-      * 在 Worker 设置 -\> **绑定** 中，添加 KV 命名空间。
-      * 变量名: `KV_NAMESPACE`，对应的 KV: `GoHomeEasy_KV`。
-5.  **部署**。
-
------
-
-## 🔗 **第三步：配置 Lucky Webhook**
-
-在 Lucky 后台的 STUN 穿透规则中，开启 **Webhook** 功能。
-
-### **1. Webhook URL (POST)**
-
-根据你的部署方案填写 URL：
-
-  * 🏆 **AWS Lambda 用户**:
-    ```text
-    https://你的API-ID.execute-api.区域.amazonaws.com/default/GoHomeEasy
-    ```
-  * ☁️ **Cloudflare 用户**:
-    ```text
-    https://你的worker名.你的子域.workers.dev/
-    ```
-
-### **2. Request Headers (请求头)**
-
-```text
-Content-Type: application/json
-Authorization: Bearer 你的SECRET_KEY
+```sh
+tar xzf gohomeeasy-linux-amd64.tar.gz
+cd gohomeeasy-linux-amd64
+./gohomeeasy nat
+sh install.sh
+gohomeeasy keys
 ```
 
-### **3. Request Body (请求体)**
+脚本会安装并启动服务、启用开机启动，更新时保留配置。OpenWrt 使用 procd，其他常见发行版使用 systemd。脚本尝试创建低权限用户 gohomeeasy。精简 OpenWrt 缺少创建用户工具时会告警并以 root 运行，建议先创建专用账号再安装。没有服务管理器时可直接运行 `./gohomeeasy init` 和 `./gohomeeasy serve`，也可在子命令前加 `-config /私有目录/config.json`。
 
-Lucky 会自动替换 `#{ip}` 和 `#{port}` 变量。
+3. 在电脑上建立 SSH 隧道，把下方地址换成路由器地址，保持终端打开。
+
+```sh
+ssh -N -L 127.0.0.1:8788:127.0.0.1:8788 root@192.168.1.1
+```
+
+4. 在电脑打开 [本机管理页](http://127.0.0.1:8788)，粘贴 `Admin` 密钥。依次选择「NAT 检测」「sing-box」「节点」「云端上报」「订阅与 Lucky」。密钥只在当前页面使用，刷新需重新登录。管理端固定绑定本机 8788，请勿向 WAN 或反向代理发布。
+
+## 不另装代理，使用托管 sing-box
+
+1. 在「sing-box」选择 **GitHub 官方** 或 **国内加速镜像 ghproxy.net**，保存设置。镜像属于第三方，不保证在所有网络可用，不会擅自切换下载源。架构由服务端自动识别，和访问网页的电脑或手机无关。Linux 读取本机内核架构，ARM 兼顾指令集，MIPS 根据程序 ABI 判断位宽、大小端并使用软浮点。可用 `gohomeeasy platform` 单独确认。
+2. 添加节点时选择「内置 sing-box」。最简方案为 SS，使用默认加密方式，密码留空自动生成。使用内置 STUN 时本机服务只监听回环地址，确认转发端口和本机代理端口不同。固定地址或 Lucky 托管节点会在所有 IPv4 接口监听 target 端口，请设置防火墙，确保 Lucky 指向此端口或已做对应映射。
+3. 保存第一个托管节点后自动下载，后续启动优先使用已校验的缓存。配置通过标准输入交给核心，先检查再启动。页面及 status 显示状态，仅就绪的托管配置会加入订阅。多个托管节点共用一个核心，配置变动和升级可能短暂中断连接，错误配置会影响其他托管节点。删除最后一个托管节点后停止核心，保留缓存。
+4. Trojan、Hysteria2、托管 VLESS 及启用 TLS 的 VMess 需提前将证书链和私钥放在配置目录，例如节点 ID 为 home 时使用 /etc/gohomeeasy/home.crt 和 /etc/gohomeeasy/home.key。私钥权限 0600，并让服务账号可读，sni 要匹配证书。留空 UUID 也会自动生成。托管 SS 仅允许支持的 AEAD 方法。持有节点凭据的设备可经路由器访问内网及互联网，请限制分发范围。
+
+```sh
+gohomeeasy platform
+gohomeeasy box cn          # 使用国内加速镜像
+gohomeeasy box github      # 或选 GitHub 官方，只需选择其中一条
+gohomeeasy box cn manual   # 可选，初次安装以后手动更新
+gohomeeasy box update      # 检查更新并重载
+gohomeeasy status
+```
+
+CLI 也可以用下列 node.json 和 `gohomeeasy put < node.json` 启用托管服务，按实际网络选择 STUN 服务器。
 
 ```json
-{
-  "ip": "#{ip}",
-  "port": "#{port}",
-  "method": "chacha20-ietf-poly1305",
-  "password": "你的Shadowsocks密码"
-}
+{"id":"home","name":"家里","managed":true,"type":"ss","mode":"tcp","bind":18001,"target":28001,"stun":"stun.nextcloud.com:3478"}
 ```
 
-> **注意**：`method` 和 `password` 必须与你在 Passwall 中设置的一致。
+两条线路均从 [官方稳定版](https://github.com/SagerNet/sing-box/releases/latest) 获取元数据，使用 [GitHub 发布资产摘要](https://docs.github.com/en/rest/releases/assets) 校验 SHA-256，默认启动时和每 24 小时检查更新。GitHub API 不可用时，按随程序内置的 v1.14.11 清单校验，提示无法确认最新版，不会降级。镜像不提供校验依据。下载或校验失败不会替换已安装版本，候选版本启动失败会尝试用旧版恢复。核心位于配置目录下 sing-box/，更新期间需同时容纳压缩包、新旧核心和预留空间，建议可用空间至少 250 MiB。小闪存路由可将整个配置目录放在持久且允许执行程序的外置存储，或使用已有代理。原版 sing-box 的许可证及源码见 [上游项目](https://github.com/SagerNet/sing-box)。
 
------
+## NAT 检测和穿透
 
-## 📥 **第四步：客户端订阅 (Shadowrocket)**
+网页点击「开始检测」，也可无需服务使用 `gohomeeasy nat` 或 `gohomeeasy nat stun.miwifi.com:3478`。默认使用 stun.voipgate.com:3478。检测和 STUN 保活会向所选服务器暴露出口 IP 和端口，请使用可信服务器。检测使用 UDP/IPv4，适用于当前出口，不能据此推断 TCP、其他 WAN 或其他设备。网页实时显示日志，无需 WebSocket。
 
-以 iOS 小火箭为例，添加订阅链接，实现自动同步家中 IP。
+| 结果 | 怎么做 |
+| --- | --- |
+| NAT1 全锥型 | 可以尝试内置 STUN，最后用蜂窝网络验证 |
+| NAT2 地址限制锥型、NAT3 端口限制锥型 | 可以尝试。过滤可能阻止外部主动连接，有时需要双方配合打洞，本工具没有远端协商客户端 |
+| NAT4 对称型 | 当前 UDP 路径无法靠本工具的固定 STUN 映射穿透。先排除本地改写，再考虑公网 IPv6、端口映射或可信中继 |
+| 疑似假 NAT4、未确定 | 检查本机防火墙、SNAT 端口随机化、多 WAN 策略和上级路由。固定同一出口、换支持行为检测的服务器复测。不要关闭防火墙 |
 
-### **1. 添加订阅**
+按 [RFC 5780 §4](https://www.rfc-editor.org/rfc/rfc5780.html#section-4) 先测试换源回包，再用同一 UDP 套接字检查两个地址和两个端口。仅当同一公网 IP 下目标相关的端口变化可重复时才判断 NAT4。超时、无备用地址、切换公网 IP 或映射漂移会保留不确定性。换源超时且直接复测成功时可能显示 NAT3，入站防火墙也会造成这一现象。程序尝试只读检查 /proc/net/nf_conntrack 中本次流的源地址改写，表不可读时会提示，不能据此断言运营商 NAT 类型。诊断结果不会全局禁用其他节点。
 
-点击右上角 `+`，类型选择 **Subscribe (订阅)**，URL 填入：
+- **内置 STUN** 选择 TCP 或 UDP、填写 STUN 服务器和本机代理端口。例如在 18001 监听，转发到 127.0.0.1:8000。每个节点独占一个监听端口，所选服务器须支持同种传输。默认示例可更换。每 20 秒保活，失败重试，地址变化时更新订阅。只支持 IPv4 穿透，不含 TURN 中继。
+- **安全边界** 转发器监听所有 IPv4 接口。仅转发开启认证的代理服务，严禁指向 SSH、LuCI、NAS 管理等端口。程序不改动防火墙。按实际协议和入口限制必要端口，不要把管理端口开放到 WAN。代理端看到的来源是本机，不能依赖“本机免认证”。先确认认证与 LAN 访问范围。
+- **Lucky** 选择 Lucky 通知并保存，到「订阅与 Lucky」复制请求头和请求体。Lucky 与后端在同一网络命名空间时，POST 到 `http://127.0.0.1:8787/`，请求体只需 `{"id":"home1","ip":"#{ip}","port":"#{port}"}`。未收到通知前不加入订阅。也兼容下文旧格式。
+- **固定地址** 填域名或 IP 和外部可达端口。订阅支持 IPv6 字面地址。所有模式都需要在外网验证，获取映射不保证能连入。
 
-  * 🏆 **AWS Lambda 用户**:
-    ```text
-    https://你的API-ID...amazonaws.com/default/GoHomeEasy?api_key=你的SECRET_KEY
-    ```
-  * ☁️ **Cloudflare 用户**:
-    ```text
-    https://你的worker...workers.dev/?api_key=你的SECRET_KEY
-    ```
+## 云端与旧版迁移
 
-### **2. 设置分流规则 (关键)**
+无公网地址时，可让路由器主动上报云端，手机通过云端 HTTPS 获取订阅。手机连接代理之前必须能访问订阅地址。使用自管 HTTPS 反代时仅代理本机 8787 的订阅 GET，停用 URL 查询日志。如无需云端，配置可留空。
 
-为了只在访问家庭内网时使用此节点，避免影响日常上网：
+1. 选择一种部署。四个根目录脚本均可直接复制。文件名中的 SS 表示默认输出通用 Base64，Clash 默认输出 YAML，两者均支持所有协议与格式切换。
+   - Cloudflare Workers 使用 GoHomeEasy_CF_SS.js 或 GoHomeEasy_CF_Clash.js，绑定名为 KV_NAMESPACE 的 KV。**旧代码写死的密钥需移入 Worker Secret**。KV 跨区域读取[可能有延迟](https://developers.cloudflare.com/kv/concepts/how-kv-works/)。
+   - AWS Lambda 使用 Node.js 24.x，复制 GoHomeEasy_AWS_SS.js 或 GoHomeEasy_AWS_Clash.js 到 index.mjs，处理器为 index.handler。创建 DynamoDB 表 Subscription，分区键 id 为字符串。配置 TABLE_NAME，只给该表 GetItem 和 [UpdateItem](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.UpdateExpressions.html) 权限。旧版只有 PutItem 的需更新。通过 API Gateway HTTP API 将 GET 和 POST 接到同一路径。
+2. 配置 SECRET_KEY（写）和 READ_KEY（读），分别用 `openssl rand -hex 32` 生成。兼容旧版，省略 READ_KEY 时沿用 SECRET_KEY，此时订阅持有者也能写入。新部署请分开。不要使用示例密钥或管理密钥。
+3. 路由器「云端上报」填写 HTTPS 地址和 SECRET_KEY。保存后完整替换此实例中的路由器列表，包含代理密码和 UUID，失败 30 秒后重试。每个云端实例只接收一台路由器的快照。删除节点会在下次同步时移除，断开云端不会清空远端。云端与本机均存储明文代理凭据，请保护账号、配置和备份。
+4. 已有 Lucky 直连云端的用户可保留原 URL、POST、`Authorization: Bearer SECRET_KEY的实际值` 和 `Content-Type: application/json`。每条规则使用唯一 id 和名称。
 
-1.  进入 **配置** -\> **规则**。
-2.  添加一条新规则（放在最顶部）：
-      * **类型**: `IP-CIDR`
-      * **值**: `192.168.1.0/24` (请根据你家路由器的实际网段修改，如 192.168.31.0/24)
-      * **策略**: 选择 `GoHomeEasy` (刚刚添加的订阅节点组)
-3.  **保存**。
+```json
+{"id":"home","name":"家里","ip":"#{ip}","port":"#{port}","method":"chacha20-ietf-poly1305","password":"替换为代理密码"}
+```
 
-### **3. 解决同网段冲突 (可选)**
+省略 id 时写入 default；省略 type 时为 ss。Lucky 直发云端必须带完整凭据，更新同一 id 保留其他节点。以相同写入密钥 POST `{"id":"home","delete":true}` 删除云端直报节点。与路由器快照同 id 时直报优先，名称冲突会返回 409。首次写入新格式之前，脚本可读取旧版同格式数据，之后只读取新数据。升级前备份，升级后重新触发各条旧规则。
 
-如果你在外部的网络也是 `192.168.1.x`，可能会无法连接回家。建议：
+5. 「订阅与 Lucky」输入云端 READ_KEY 后复制链接。通用订阅 `https://你的地址/?api_key=读取密钥`，追加 `&format=clash` 或 `&format=raw`，也可指定 `base64`。支持请求头的客户端可用 `Authorization: Bearer 读取密钥` 代替 URL 密钥。本机 8787 用本地 Read / Write 密钥。无可用节点返回 204。Clash 输出为 proxies 片段，可用作 Mihomo 代理集合。按家中网段添加分流规则，例如只将 192.168.50.0/24 交给回家节点，避免与外地局域网冲突。
 
-  * **方法一 (推荐)**：修改家中路由器的网段为不常用的，如 `192.168.50.x`。
-  * **方法二**：在 Shadowrocket 设置 -\> **按需连接** -\> 开启 **包括本地网络**。
+## 协议与 CLI
 
------
+| type | 必填凭据和能力 |
+| --- | --- |
+| ss | password，method 默认 chacha20-ietf-poly1305。内置穿透单个节点只映射一种传输 |
+| trojan | password，TCP + TLS |
+| vless / vmess | uuid，TCP，可启用 tls，VMess 使用 alterId 0。建议启用 TLS，尤其是 VLESS |
+| hysteria2 | password，UDP / QUIC |
 
-## 🛡 **常见问题**
+用动态 IP 连接 TLS 服务时填写匹配证书的 sni。暂不支持 Reality、WS、gRPC、插件及各类高级参数。不同客户端支持情况不同。参考 [SIP002](https://shadowsocks.org/doc/sip002.html)、[v2rayN](https://github.com/2dust/v2rayN/wiki/Description-of-subscription) 和 [Hysteria 2 URI](https://v2.hysteria.network/docs/developers/URI-Scheme/)。
 
-**Q: AWS 会产生费用吗？**
-A: AWS Lambda 每月有 40万GB-秒的计算额度和 100万次请求免费额度；DynamoDB 也有 25GB 的免费存储。对于个人自用（仅更新和获取订阅），基本**永久免费**。
+配置文件为 /etc/gohomeeasy/config.json，权限 0600。以下管理命令需服务正在运行，put 按 id 整体替换。请使用受保护的文件或标准输入传递凭据。
 
-**Q: 为什么 Lucky 显示 Webhook 成功，但订阅没更新？**
-A: 请检查 Lambda/Worker 的日志。常见原因是 `SECRET_KEY` 不匹配，或者 AWS IAM 权限没配置好（导致无法写入 DynamoDB）。
+```sh
+gohomeeasy status
+gohomeeasy put < node.json
+gohomeeasy cloud < cloud.json
+gohomeeasy sync
+gohomeeasy delete home
+gohomeeasy rotate read
+```
 
-**Q: 在外面无法连接回家？**
-A: 请确保家里的 Lucky STUN 穿透类型是 TCP，并且获取到了正确的公网 IP。如果外部司网络屏蔽了非标准端口（如 STUN 的高位端口），可能需要尝试 Lucky 的端口映射功能或更换端口。
+node.json 示例，替换为实际代理参数。
+
+```json
+{"id":"home","name":"家里","type":"ss","password":"替换我","mode":"tcp","bind":18001,"target":8000,"stun":"stun.nextcloud.com:3478"}
+```
+
+其他 mode 为 udp、lucky 和 static。static 使用 ip 与 port。cloud.json 格式为 `{"url":"https://example.workers.dev/","key":"替换为云端写入密钥"}`，两项置空停用。rotate 可选 admin、read、write，轮换后使用 keys 查看并更新相关客户端。OpenWrt 查看 `logread`，重启 `/etc/init.d/gohomeeasy restart`；systemd 使用 `journalctl -u gohomeeasy` 和 `systemctl restart gohomeeasy`。
+
+## 从源码构建
+
+使用 Go 1.23+、Node.js 24。修改 cloud 目录源码后运行 `node cloud/build.mjs` 更新四份可复制脚本。运行 `go test -race ./...`、`go vet ./...` 和 `node --test cloud/test.mjs`。运行 `sh deploy/build.sh dist amd64 arm64 mipsle` 生成指定安装包，省略架构则构建全部。构建与模拟测试无法代替目标硬件及外网实测。

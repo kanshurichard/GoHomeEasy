@@ -1,0 +1,75 @@
+{
+  "tag_name": "v1.14.11",
+  "assets": [
+    {
+      "name": "sing-box-1.14.11-linux-amd64.tar.gz",
+      "size": 30321628,
+      "digest": "sha256:4ee312005becc6cdb9315508f42238d2908eac62cde895d2000aa278ec7feeec"
+    },
+    {
+      "name": "sing-box-1.14.11-linux-arm64.tar.gz",
+      "size": 27859542,
+      "digest": "sha256:ec4d676f4f92b6f75065eb9b8e5ea9a3f4181d0624ba1517b5bebd4409bf4182"
+    },
+    {
+      "name": "sing-box-1.14.11-linux-armv5.tar.gz",
+      "size": 23980621,
+      "digest": "sha256:413366d9cfb471265751401edfc4928a97d46d17e90976bf1731a8db39bf4c7d"
+    },
+    {
+      "name": "sing-box-1.14.11-linux-armv6.tar.gz",
+      "size": 23971030,
+      "digest": "sha256:dca5b7cf3e2f74b0962655ea9eb5009272aaa339562d46ef333d85bb17333102"
+    },
+    {
+      "name": "sing-box-1.14.11-linux-armv7.tar.gz",
+      "size": 23942068,
+      "digest": "sha256:a5ab2c914082f3f3c20fbb3608ffcc7fc13ca134889a0925dd46e0b64216e137"
+    },
+    {
+      "name": "sing-box-1.14.11-linux-mips-softfloat.tar.gz",
+      "size": 23265242,
+      "digest": "sha256:cf95ab1f6ff104d70f8b59a90a74c0c3e5b6804892fa13502208b63172d47ee6"
+    },
+    {
+      "name": "sing-box-1.14.11-linux-mipsle-softfloat.tar.gz",
+      "size": 22801979,
+      "digest": "sha256:ae356e04e7b3c2bac88bb64a4e3126ee852428c5ffe198bcb0cc438ec3e84373"
+    },
+    {
+      "name": "sing-box-1.14.11-linux-mips64-softfloat.tar.gz",
+      "size": 22638731,
+      "digest": "sha256:d56afc40da1aae46e5150bab7fd9c16ca84660c9350d6dc626bc819d24d93a66"
+    },
+    {
+      "name": "sing-box-1.14.11-linux-mips64le-softfloat.tar.gz",
+      "size": 22129685,
+      "digest": "sha256:508e860d065b6843e8b28272071783dcdfba202314ed2381a4bd8d23d50e4637"
+    },
+    {
+      "name": "sing-box-1.14.11-linux-386.tar.gz",
+      "size": 24375759,
+      "digest": "sha256:fd8cd6b78cfd2b6cfd6a126da609adda03a7ced5de812e98b026abdaf4f04a8b"
+    },
+    {
+      "name": "sing-box-1.14.11-linux-loong64.tar.gz",
+      "size": 24674661,
+      "digest": "sha256:e385b011aa0a872d736d67777d3818bee7b0f5e06da096f6000e794fd8638002"
+    },
+    {
+      "name": "sing-box-1.14.11-linux-riscv64.tar.gz",
+      "size": 24115836,
+      "digest": "sha256:a527a27edefc62a0f0557c02dc7d712f7bdcf76baeb836b094ae60c8ea3b5e9e"
+    },
+    {
+      "name": "sing-box-1.14.11-darwin-arm64.tar.gz",
+      "size": 27788055,
+      "digest": "sha256:d0a70b99f597a6c8fdda1e74f3d378f534dea04c2ca43517f25717545b33f01a"
+    },
+    {
+      "name": "sing-box-1.14.11-darwin-amd64.tar.gz",
+      "size": 30081146,
+      "digest": "sha256:b279108c39f7ad7c5c949e41abf451277df2ef6b09c5561739d2df63eb53607b"
+    }
+  ]
+}

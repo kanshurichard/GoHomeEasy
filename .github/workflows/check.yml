@@ -1,0 +1,30 @@
+name: Check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: go vet ./... && go test -race -cover ./...
+      - run: node cloud/build.mjs --check && node --test cloud/test.mjs
+      - run: sh deploy/build.sh dist amd64 arm64 mipsle
+      - run: cd dist && sha256sum -c SHA256SUMS
+      - name: Smoke test Linux binary
+        run: |
+          tar xzf dist/gohomeeasy-linux-amd64.tar.gz
+          cd gohomeeasy-linux-amd64
+          ./gohomeeasy -config test.json init >/dev/null
+          ./gohomeeasy -config test.json serve &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          sleep 1
+          echo '{"id":"home","ip":"example.org","port":8000,"password":"test"}' | ./gohomeeasy -config test.json put
+          ./gohomeeasy -config test.json status | grep example.org

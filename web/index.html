@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GoHomeEasy · 家庭节点管理</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<strong><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#116752"/><path d="M8 17L18 8L28 17V27H21V20H15V27H8Z" stroke="white" stroke-linejoin="round" stroke-width="2.4"/></svg>GoHomeEasy</strong>
+<button id="logout" hidden>退出管理</button>
+</div></header>
+<main class="wrap">
+<form class="panel narrow" id="login">
+<small>本机管理</small>
+<h1>管理家庭节点</h1>
+<p>在路由器上运行 <code>gohomeeasy keys</code>，复制 Admin 密钥。刷新页面后需重新登录。</p>
+<label>管理密钥<input id="token" type="password" required autocomplete="off" autofocus></label>
+<button class="primary">登录</button>
+</form>
+<div hidden id="dashboard">
+<nav><button data-page="nodes" class="active">节点</button><button data-page="box">sing-box</button><button data-page="nat">NAT 检测</button><button data-page="cloud">云端上报</button><button data-page="access">订阅与 Lucky</button></nav>
+<section id="nodes">
+<div class="bar"><h1>家庭节点 <span id="count"></span></h1><button class="primary" id="add">＋ 添加节点</button></div>
+<p id="summary"></p>
+<div class="panel" id="rows"></div>
+<p>“已映射”仅表示 STUN 返回了地址。请用手机移动网络测试代理能否连接。</p>
+</section>
+<section id="box" hidden>
+<h1>托管 sing-box</h1>
+<form id="boxForm" class="panel">
+<h2 id="boxStatus">未启用</h2><small id="platform"></small>
+<p>先选择下载源并保存。添加节点时选择「内置 sing-box」即可自动安装并运行，删除最后一个托管节点后停止。更新期间连接可能短暂中断。</p>
+<label>下载源<select id="boxSource"><option value="github">GitHub 官方 · SagerNet/sing-box</option><option value="cn">国内加速镜像 · ghproxy.net（第三方）</option></select></label>
+<p id="mirrorHint">仅从所选线路下载。两种线路均使用 GitHub 官方摘要校验。无法获取最新清单时使用程序内置的已核验版本，不会降级。</p>
+<label>更新方式<select id="boxManual"><option value="false">启动时及每 24 小时自动检查</option><option value="true">首次安装后手动更新</option></select></label>
+<div class="bar buttons"><button class="primary">保存设置</button><button type="button" id="boxUpdate">检查更新并重载</button></div>
+</form>
+</section>
+<section id="nat" hidden>
+<h1>NAT 类型检测</h1>
+<p>检测当前 IPv4 出口的 UDP 映射与过滤行为。结果不代表 TCP 或其他 WAN 的连通性。</p>
+<form id="natForm" class="panel">
+<label for="probeServer">STUN 服务器 · 需支持行为检测</label>
+<div class="bar"><input id="probeServer" value="stun.voipgate.com:3478" list="servers" required maxlength="260"><datalist id="servers"><option value="stun.miwifi.com:3478"></option><option value="stun.voipgate.com:3478"></option></datalist>
+<button id="testNAT" class="primary">开始检测</button></div>
+<div id="verdict" hidden role="status"><h2 id="natTitle"></h2><p id="advice"></p></div>
+<dl id="facts" hidden></dl>
+<p id="firewall"></p>
+<h2 id="logTitle">检测日志</h2>
+<pre id="logs">点击开始检测，通常需要几秒钟。</pre>
+</form>
+</section>
+<section id="cloud" hidden>
+<h1>云端上报</h1>
+<form class="panel" id="syncForm">
+<h2>连接 Worker 或 Lambda</h2>
+<p>保存后会把所有可用节点的地址和代理凭据发到此 HTTPS 地址。请仅使用自己的云端服务。每个云端实例接收一台路由器的完整列表。</p>
+<label>云端地址<input type="url" id="url" required placeholder="https://example.workers.dev/"></label>
+<label>写入密钥 · SECRET_KEY<input id="secret" type="password" autocomplete="off" minlength="16" required></label>
+<div class="bar buttons"><button class="primary">保存并上报</button><button type="button" id="sync">重新上报</button><button type="button" id="disconnect">断开</button></div>
+<p id="result"></p>
+</form>
+</section>
+<section id="access" hidden>
+<h1>订阅与 Lucky</h1>
+<div class="panel">
+<h2>生成客户端订阅</h2>
+<p>请保管好订阅链接，持有者能读取全部节点凭据。本机地址只适合本机测试，外网请使用云端地址或 HTTPS 反向代理。</p>
+<label>订阅来源<select id="source"><option value="cloud">云端</option><option value="local">本机后端</option></select></label>
+<label>订阅地址<input id="base" type="url"></label>
+<label id="keyLabel">云端读取密钥 · READ_KEY<input id="key" type="password" autocomplete="off"></label>
+<div class="bar buttons"><button class="primary" data-format="base64">复制通用订阅</button><button data-format="clash">复制 Clash 订阅</button><button data-format="raw">复制明文订阅链接</button></div>
+</div>
+<div class="panel">
+<h2>接收本机 Lucky 通知</h2>
+<p>先添加 Lucky 节点，再在同一台设备的 Lucky 规则中设置 POST 到 <code>http://127.0.0.1:8787/</code>。复制下列请求头和所选节点的请求体。</p>
+<label>Lucky 节点<select id="lucky"></select></label>
+<div class="bar buttons"><button id="headers">复制请求头</button><button id="payload">复制请求体</button></div>
+</div>
+</section>
+</div>
+</main>
+<dialog id="editor">
+<form id="nodeForm" autocomplete="off">
+<div class="bar"><h2 id="formTitle">添加节点</h2><button type="button" id="cancel">取消</button></div>
+<div class="grid">
+<label>显示名称<input name="name" required placeholder="家里 · 主线"></label>
+<label>节点 ID<input name="id" pattern="[a-zA-Z0-9_\-]{1,40}" required></label>
+<label class="wide">代理服务<select name="managed"><option value="false">使用已有代理</option><option value="true">内置 sing-box · 自动安装和运行</option></select></label>
+<label>协议<select name="type"><option value="ss">Shadowsocks</option><option value="trojan">Trojan</option><option value="vless">VLESS</option><option value="vmess">VMess</option><option value="hysteria2">Hysteria2</option></select></label>
+<label>更新方式<select name="mode"><option value="lucky">Lucky 通知</option><option value="tcp">内置 STUN · TCP</option><option value="udp">内置 STUN · UDP</option><option value="static">固定地址 / DDNS</option></select></label>
+<label>加密方式<input name="method" value="chacha20-ietf-poly1305" list="ciphers" required><datalist id="ciphers"><option>chacha20-ietf-poly1305</option><option>aes-256-gcm</option><option>aes-128-gcm</option></datalist></label>
+<label>代理密码<input name="password" type="password" autocomplete="new-password" required></label>
+<label class="wide">UUID<input name="uuid" required></label>
+<label>传输安全<select name="tls"><option value="true">TCP + TLS</option><option value="false">TCP 明文</option></select></label>
+<label>TLS 服务器名 · SNI<input name="sni" placeholder="home.example.com"></label>
+<label>服务器 IP 或域名<input name="ip" required></label>
+<label>端口<input name="port" type="number" min="1" max="65535" required></label>
+<label class="wide">STUN 服务器（需支持所选传输方式）<input name="stun" value="stun.nextcloud.com:3478" placeholder="stun.example.org:3478" required></label>
+<label>对外监听端口<input name="bind" type="number" min="1024" max="65535" required></label>
+<label>本机代理端口<input name="target" type="number" min="1" max="65535" required placeholder="8000"></label>
+</div>
+<p id="managedHint" hidden></p><p id="hint"></p>
+<button class="primary">保存节点</button>
+</form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

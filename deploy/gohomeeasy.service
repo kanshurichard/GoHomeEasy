@@ -1,0 +1,21 @@
+[Unit]
+Description=GoHomeEasy home subscription service
+After=network.target
+
+[Service]
+User=gohomeeasy
+ExecStart=/usr/local/bin/gohomeeasy serve
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/etc/gohomeeasy
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target
