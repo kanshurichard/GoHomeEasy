@@ -4,11 +4,14 @@
 set -eu
 entry=${1:-deploy/entry.sh}
 base=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh
-if command -v sha256sum >/dev/null; then
-    digest=$(sha256sum "$entry" | awk '{print $1}')
-else
-    digest=$(shasum -a 256 "$entry" | awk '{print $1}')
-fi
+mirror_entry=${3:-deploy/entry-cn.sh}
+hash_file() {
+    if command -v sha256sum >/dev/null; then
+        sha256sum "$1" | awk '{print $1}'
+    else
+        shasum -a 256 "$1" | awk '{print $1}'
+    fi
+}
 case "${2:-cn}" in
     cn) router='路由器 · OpenWrt / Linux（root）'; mac='Mac · 终端'; ip='安装向导 1/2 · 路由器 IP（回车确认，q 退出）'; invalid='请输入有效的 IPv4 地址'; mirror='国内镜像 · ghproxy.net' ;;
     en) router='Router · OpenWrt / Linux (root)'; mac='Mac · Terminal'; ip='Setup 1/2 - Router IP (Enter to accept, q to quit)'; invalid='Enter a valid IPv4 address'; mirror='China mirror · ghproxy.net' ;;
@@ -23,8 +26,8 @@ for platform in router mac windows; do
     printf '<details>\n<summary><strong>%s</strong></summary>\n' "$label"
     for source in github cn; do
         case $source in
-            github) url=$base; flag=; title=GitHub ;;
-            cn) url=https://ghproxy.net/$base; flag=' --cn'; title=$mirror ;;
+            github) url=$base; digest=$(hash_file "$entry"); flag=; title=GitHub ;;
+            cn) url=https://ghproxy.net/${base%/*}/entry-cn.sh; digest=$(hash_file "$mirror_entry"); flag=' --cn'; title=$mirror ;;
         esac
         remote='(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u='$url'; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo '$digest'\ \ $f | sha256sum -c - && sh $f'$flag')'
         printf '\n**%s**\n\n' "$title"

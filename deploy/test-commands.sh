@@ -30,7 +30,7 @@ sh -c "$3"
 SH
 chmod +x "$tmp/ssh" "$tmp/curl" "$tmp/route"
 export PATH="$tmp:$PATH"
-sh deploy/commands.sh "$tmp/install.sh" cn > "$tmp/commands"
+sh deploy/commands.sh "$tmp/install.sh" cn "$tmp/install.sh" > "$tmp/commands"
 grep '^(cd ' "$tmp/commands" > "$tmp/router"
 grep '^(g=' "$tmp/commands" > "$tmp/mac"
 grep '^& ' "$tmp/commands" | sed -e "s/^.*'[(]cd /(cd /" -e "s/)' }$/)/" > "$tmp/windows-remote"
@@ -49,3 +49,25 @@ echo '# untrusted modification' >> "$tmp/install.sh"
 if sh -e "$tmp/router" > "$tmp/log" 2>&1; then exit 1; fi
 cmp "$tmp/expected" "$tmp/installed"
 echo "Release commands passed, tampered installer rejected"
+
+# A stale CDN response cannot override the mirror hint. A malicious or
+# inconsistent hint cannot authorize its own installer.
+hash=$(sha256sum "$tmp/install.sh" | awk '{print $1}')
+printf 'v1.0 %s\n' "$hash" > "$tmp/live"
+printf 'v0.9 %s\n' "$hash" > "$tmp/stale"
+cat > "$tmp/curl" <<'SH'
+#!/bin/sh
+while [ "$1" != -o ]; do shift; done
+case "$3" in
+    */releases/download/v1.0/install.sh) cp "$GHE_TMP/install.sh" "$2" ;;
+    https://ghproxy.net/*) cp "$GHE_TMP/live" "$2" ;;
+    https://fastly.jsdelivr.net/*) cp "$GHE_TMP/stale" "$2" ;;
+    https://cdn.jsdelivr.net/*) test -z "${MISMATCH:-}" && cp "$GHE_TMP/live" "$2" ;;
+    *) exit 1 ;;
+esac
+SH
+sh deploy/entry-cn.sh --cn
+if MISMATCH=1 sh deploy/entry-cn.sh --cn >"$tmp/mismatch.log" 2>&1; then exit 1; fi
+echo --cn >> "$tmp/expected"
+cmp "$tmp/expected" "$tmp/installed"
+echo 'Mirror channel cross-check passed'
