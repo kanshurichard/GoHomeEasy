@@ -6,7 +6,7 @@ GoHomeEasy helps households without public IPv4 reach their home LAN directly. I
 
 ## Quick start
 
-For automatic selection, run `sh install-linux.sh` as root in a trusted Linux package directory containing SHA256SUMS and the target archive. On storage-constrained routers first run `sh install-linux.sh --print` to identify the one archive to copy. After installation run `gohomeeasy keys` and skip to step 3. To install manually, follow all steps below.
+For automatic selection, run `sh install-linux.sh` as root in a trusted Linux package directory containing SHA256SUMS and the target archive. On storage-constrained routers first run `sh install-linux.sh --print` to identify the one archive to copy. Save the URL, fingerprint and key shown at installation and skip to step 3. To install manually, follow all steps below.
 
 1. Check `uname -m` and choose a matching package. Use amd64 for x86_64, arm64 for aarch64, armv7 for armv7l and 386 for i686. Check firmware endianness for MIPS (mipsle for mipsel). ARM32 and MIPS packages use software floating point. Verify SHA256SUMS, available flash space, CA roots and system time. Extract in a private directory.
 2. On the router, run the following as root. Substitute your architecture.
@@ -15,19 +15,14 @@ For automatic selection, run `sh install-linux.sh` as root in a trusted Linux pa
 tar xzf gohomeeasy-linux-amd64.tar.gz
 cd gohomeeasy-linux-amd64
 ./gohomeeasy nat
-sh install.sh
-gohomeeasy keys
+GHE_MANAGE_LAN=1 sh install.sh
+GHE_WELCOME=1 gohomeeasy menu
 ```
 
 The installer enables and starts procd or systemd and preserves existing configuration. It tries to create a dedicated gohomeeasy account. Minimal OpenWrt systems without account tools fall back to root with a warning. Create a dedicated user before installation where possible. For other init systems run `./gohomeeasy init` once, then `./gohomeeasy serve`. Place `-config /private/path/config.json` before the command to override the default /etc/gohomeeasy/config.json (0600).
 
-3. Open an SSH tunnel on your computer, substituting the router address.
-
-```sh
-ssh -N -L 127.0.0.1:8788:127.0.0.1:8788 root@192.168.1.1
-```
-
-4. Open [the local admin page](http://127.0.0.1:8788) and use the Admin key. The Chinese UI has tabs for nodes, sing-box, NAT testing, cloud uploads and subscriptions/Lucky. Reloading requires login again. Keep the admin listener private. Never expose port 8788 through a reverse proxy or WAN.
+3. Open the router’s HTTPS address on the same home subnet, for example `https://192.168.1.1:8788`. Verify the self-signed certificate fingerprint against the installer output before signing in with the admin key. Keep the private key file next to the configuration secure.
+4. Use **8 → 1** to retrieve the address and key. If occupied, admin port 8788 falls back to even ports starting at 18788. Local subscriptions and Lucky stay on loopback, using 8787 or odd ports starting at 18787. Use the actual ports shown. Fresh unattended installations default to loopback. Use `gohomeeasy web auto`, `gohomeeasy web 192.168.1.1` with your actual LAN IP, or `gohomeeasy web off` and restart the service for changes to take effect.
 5. Add up to 64 uniquely named nodes using the UI or CLI. For off-site access, upload to your own HTTPS endpoint or expose only subscription GET requests through your own HTTPS reverse proxy to 127.0.0.1:8787. Disable query logging. Your phone needs to reach the subscription URL before connecting to the proxy.
 
 ## Managed sing-box
@@ -42,7 +37,7 @@ Choose the built-in server in the node form. SS with a blank password generates 
 
 The first managed node triggers installation. TCP and UDP traversal modes use loopback for the managed inbound. Static and Lucky modes listen on all IPv4 interfaces on target, so review firewall rules. Managed Trojan, Hysteria2, VLESS and TLS-enabled VMess need a certificate chain and private key named after the node ID in the config directory, e.g. home.crt and home.key. Protect keys (0600) and grant the service user read access. Configure sni to match the certificate. Proxy credentials grant network access including the home LAN.
 
-Use `gohomeeasy box github` or `gohomeeasy box cn` with optional trailing `manual` to disable periodic updates. Use `gohomeeasy box update` to check and reload. By default, the service starts with its verified cache, checks [official stable releases](https://github.com/SagerNet/sing-box/releases/latest) at startup and every 24 hours, and verifies the [GitHub asset SHA-256](https://docs.github.com/en/rest/releases/assets) independently of the selected mirror. When the API is unavailable it uses the bundled v1.14.11 manifest without downgrading and reports that freshness is unknown. Reserve 250 MiB free for staging and rollback in the configuration filesystem. Check [upstream license and source](https://github.com/SagerNet/sing-box).
+Use `gohomeeasy box github` or `gohomeeasy box cn` with optional trailing `manual` to disable periodic updates. Use `gohomeeasy box update` to check and reload. By default, the service starts with its verified cache, checks [official stable releases](https://github.com/SagerNet/sing-box/releases/latest) at startup and every 24 hours, and verifies the [GitHub asset SHA-256](https://docs.github.com/en/rest/releases/assets) independently of the selected mirror. When the API is unavailable it uses the bundled v1.14.11 manifest without downgrading and reports that freshness is unknown. Streaming extraction avoids saving the archive. The old core stays available until the replacement starts successfully. Check [upstream license and source](https://github.com/SagerNet/sing-box).
 
 The core checks configuration via stdin before launch. Failed candidate starts trigger an attempt to restore the previous binary. All managed nodes share one process, so changes or a bad configuration can interrupt all managed nodes. Removing the last managed node stops the process and preserves the cache.
 
@@ -125,3 +120,17 @@ sh deploy/build.sh dist
 ```
 
 Pass architecture names after dist to build a subset. Restart with `/etc/init.d/gohomeeasy restart` or `systemctl restart gohomeeasy`. Inspect logread or journalctl -u gohomeeasy.
+
+<a id="space"></a>
+## Storage
+
+Measured binary sizes for GoHomeEasy v2.0.0-beta.2 and [official sing-box v1.14.11](https://github.com/SagerNet/sing-box/releases/tag/v1.14.11), in MiB. These are file sizes, not process memory.
+
+| Platform | GoHomeEasy | Core | Combined | Temporary archive avoided |
+| --- | ---: | ---: | ---: | ---: |
+| ARM64 | 8.8 | 65.3 | 74.1 | 26.6 |
+| x86-64 | 9.5 | 70.1 | 79.6 | 28.9 |
+| ARMv7 | 9.3 | 63.4 | 72.6 | 22.8 |
+| MIPS LE soft float | 10.4 | 73.3 | 83.6 | 21.7 |
+
+Streaming writes only the selected executable and checks the complete archive digest before making it executable. Updates require space for a second core plus an 8 MiB reserve. Allow about 16 MiB in the temporary directory when installing GoHomeEasy itself. Select an existing proxy or use `gohomeeasy box system` to reuse `/usr/bin/sing-box` or `/usr/local/bin/sing-box` in a separate process with independent ports and configuration. The system manages updates for that binary.

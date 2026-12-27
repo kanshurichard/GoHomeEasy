@@ -11,7 +11,7 @@
 
 ## 2. 只读检查与备份
 
-在管理电脑上设置目标。以下 shell 示例都假设当前目录为完整的 Linux 安装包目录。只有源码时从仓库执行 `sh deploy/release.sh`，然后进入 `dist/v2.0.0-beta.1`。本地构建需要 Go 1.23+、Node 24 和常规 Unix 工具。
+在管理电脑上设置目标。以下 shell 示例都假设当前目录为完整的 Linux 安装包目录。只有源码时从仓库执行 `sh deploy/release.sh`，然后进入 `dist/v2.0.0-beta.2`。本地构建需要 Go 1.23+、Node 24 和常规 Unix 工具。
 
 ```sh
 target=root@192.168.1.1
@@ -21,7 +21,7 @@ if command -v gohomeeasy >/dev/null; then gohomeeasy version; gohomeeasy status;
 sh install-router.sh "$target" --verify
 ```
 
-检查可用空间、系统时间和服务管理器。托管 sing-box 建议额外预留 250 MiB。OpenWrt 缺少创建账号的工具时安装器会提示以 root 运行，可预建独立 gohomeeasy 用户。检查 8787、8788、目标代理和转发端口是否冲突。不要杀掉其他进程或改写用户网络。服务已运行且版本一致时跳过安装。
+检查可用空间、系统时间和服务管理器。首次安装含托管核心建议约 100 MiB 可用，后续核心更新另需约 85 MiB 可用。小闪存可复用已有服务或用户认可的系统版核心。OpenWrt 缺少创建账号的工具时安装器会提示以 root 运行，可预建独立 gohomeeasy 用户。检查 8787、8788、目标代理和转发端口是否冲突。不要杀掉其他进程或改写用户网络。服务已运行且版本一致时跳过安装。
 
 更新现有安装前，在目标机创建私有备份。不要输出配置内容。更新规模较大时使用额外持久存储。示例仅备份现有主配置与程序，保留其他文件。
 
@@ -93,9 +93,9 @@ JSON
 
 1. 运行 `gohomeeasy status`。首次安装等待下载和启动。用有限次数检查，不设置额外定时任务。出现等待 Lucky、证书缺失、端口占用或下载失败时指出具体原因。必要时运行 `gohomeeasy nat`。此命令向选定的公共 STUN 服务做 UDP 检测，日志含公网地址，避免原样转发。NAT1～NAT3 尝试穿透，NAT4 复核本机端口改写和多 WAN。超时不判 NAT4。
 2. 运行 `gohomeeasy doctor`。订阅为空或不可读时返回非零。查看每个代理端口和云端同步结果，即使本机订阅可读也不能推断外网连通。必要时执行 `gohomeeasy sync`。日志使用 logread 或 journalctl，只提取脱敏的必要行。
-3. 确认 8787、8788 只监听 127.0.0.1。用户用菜单 5 → 1 在私密终端生成订阅或扫码，默认格式为 Clash 代理集合，关闭 Wi-Fi 后刷新并打开 NAS 的实际局域网地址。未执行外网访问时明确标为未验证。
+3. 确认订阅只监听回环地址，管理页仅绑定回环和用户确认的家庭 IP。交互安装提供同网段 HTTPS。无人值守新装默认仅本机。核对实际端口和证书指纹，禁止公开管理密钥。用户用菜单 5 → 1 在私密终端生成订阅或扫码，默认格式为 Clash 代理集合，关闭 Wi-Fi 后刷新并打开 NAS 的实际局域网地址。未执行外网访问时明确标为未验证。
 4. 新节点失败仅在授权范围内撤销本次新增 ID。升级失败时停止对应 procd 或 systemd 服务，恢复步骤 2 的二进制、配置和服务文件到原路径，保留所有者及权限，systemd 执行 daemon-reload 后重启，复测 status 和 doctor。云资源单独处理，卸载路由器程序不会删除云端资源。
 
 ## 开发与发布
 
-源码检查用 `go vet ./...`、`go test -race ./...`、`node cloud/build.mjs --check`、`node --test cloud/test.mjs`。修改 cloud 脚本后用 `node cloud/build.mjs` 生成四个入口。离线包和联网引导脚本由 `sh deploy/release.sh` 生成。执行 `sh deploy/test-install.sh dist/v2.0.0-beta.1` 用模拟 SSH 和下载器验证选包和损坏拒绝。不要将未发布的下载地址当作可用链接。只有明确授权后才可使用发布参数，详见 [发布说明](docs/RELEASE.md)。
+源码检查用 `go vet ./...`、`go test -race ./...`、`node cloud/build.mjs --check`、`node --test cloud/test.mjs`。修改 cloud 脚本后用 `node cloud/build.mjs` 生成四个入口。离线包和联网引导脚本由 `sh deploy/release.sh` 生成。执行 `sh deploy/test-install.sh dist/v2.0.0-beta.2` 用模拟 SSH 和下载器验证选包和损坏拒绝。不要将未发布的下载地址当作可用链接。只有明确授权后才可使用发布参数，详见 [发布说明](docs/RELEASE.md)。

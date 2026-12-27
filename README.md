@@ -72,7 +72,9 @@ Connect to your home network. **Expand the device you are using and copy one com
 
 <!-- install:end -->
 
-The setup wizard opens after installation. If neither source is reachable, follow the offline steps below.
+**Open the HTTPS address printed by the installer** on your home network, for example `https://192.168.1.1:8788`. Use the actual router IP and port. If the preferred port is busy, the installer shows the alternative. Compare the self-signed certificate’s SHA-256 fingerprint with the installer output before entering the displayed admin key. Bookmark the address and save the key privately.
+
+You can also continue in the CLI wizard. If neither source is reachable, use the offline instructions below.
 
 ## Can my home connection work?
 
@@ -100,7 +102,7 @@ Choose just one provider. Both supply an HTTPS address without requiring your ow
 
 ## Start at home
 
-1. Check that the NAS opens over home Wi-Fi and note its LAN address. You need root SSH access to a Linux or OpenWrt device at home. Budget about 250 MiB free for managed sing-box and updates.
+1. Check that the NAS opens over home Wi-Fi and note its LAN address. You need root SSH access to a Linux or OpenWrt device at home. With an existing proxy or a system-installed sing-box, the GoHomeEasy binary takes about 9–11 MiB. For a new managed core, plan for about 100 MiB free at installation and about 85 MiB free when updating. See [measurements](docs/REFERENCE_EN.md#space).
 2. For offline installation, extract the complete Linux kit. From its Linux folder on a Mac or Linux computer run the command below, then confirm the router address. This detects the router architecture, copies the matching package via SSH, verifies its digest, starts the service and opens the Chinese first-run wizard.
 
 ```sh
@@ -109,9 +111,9 @@ sh install-router.sh
 
 If the kit is already on the router, run `sh install-linux.sh` there. For a small device run `sh install-linux.sh --print` first and copy only the named archive and SHA256SUMS alongside the script. Run it again to repair, upgrade or uninstall. Uninstall retains configuration and keys.
 
-3. The first interactive launch and first web login start a four-step wizard. Use the default managed SS and TCP settings or keep Lucky or an existing proxy. Review the local ports and check the node status. Resume with `gohomeeasy wizard`, menu **9**, or **配置向导**. For web access use **8** for SSH tunnel instructions and sign in at [localhost](http://127.0.0.1:8788/).
+3. The first interactive launch and first web login start a four-step wizard. Use the default managed SS and TCP settings or keep Lucky or an existing proxy. Review the local ports and check the node status. Resume with `gohomeeasy wizard`, menu **9**, or **配置向导**. Use the HTTPS address shown at installation. Menu **8 → 1** retrieves the address and admin key.
 4. Choose **Cloudflare** with a scoped API token, **AWS** with temporary credentials, or **AWS console template** to avoid putting AWS credentials on the router. See the [account and credentials guide](docs/CLOUD_EN.md). Review potential fees before confirming. Automatic setup tests access before syncing. You can also [deploy manually](docs/REFERENCE_EN.md#cloud-setup-and-migration), connect an existing endpoint or defer cloud setup.
 5. Scan the QR code with a subscription-capable client or copy the private subscription URL from the final screen or menu **5 → 1**. The default is a **Clash/Mihomo proxy provider** with a YAML `proxies` list. Add it as a provider to an existing profile. Choose Base64 or raw links for clients that require them. Refresh, select the home proxy and turn off Wi-Fi. Open the NAS at its LAN address. Route only your home subnet through that proxy.
 6. If stuck, choose **6 → 1** or run `gohomeeasy doctor`. Choose **6 → 2** for NAT diagnostics. Try traversal for NAT1–3. For NAT4 check router rewriting and multi-WAN routing before considering other options. An address by itself does not prove inbound reachability.
 
-Keep ports 8787 and 8788 private. Use **8** for SSH tunnel instructions. Never forward the NAS management interface, router admin port or SSH directly. See [protocols, CLI and upgrades](docs/REFERENCE_EN.md) for details.
+Keep admin and subscription ports private. Never forward the NAS management interface, router admin port or SSH directly. See [protocols, CLI and upgrades](docs/REFERENCE_EN.md) for details.

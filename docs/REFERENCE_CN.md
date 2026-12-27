@@ -15,7 +15,7 @@ GoHomeEasy 面向没有公网 IPv4、希望从外面直连家中局域网的用�
 
 首次运行 `gohomeeasy` 和首次网页登录默认进入向导。已有配置可用 `gohomeeasy wizard`、菜单 9 或网页「配置向导」继续。非交互子命令不触发向导。中国大陆优先试 AWS 新加坡，其他地区优先用 Cloudflare。详见[账号注册与凭据指南](CLOUD.md)。
 
-**自动选包** · 如果设备空间充足，将完整 Linux 目录放在设备的私有目录中，进入目录运行 `sh install-linux.sh` 即可自动识别架构、核对 SHA256SUMS 并安装。空间紧张时只复制 install-linux.sh，运行 `sh install-linux.sh --print` 查看需要的文件名，再复制对应压缩包和 SHA256SUMS，运行安装脚本。请从可信来源获取安装脚本和校验清单。安装完成后运行 `gohomeeasy keys`，跳至第 3 步。也可以按下面的步骤手动选包。
+**自动选包** · 如果设备空间充足，将完整 Linux 目录放在设备的私有目录中，进入目录运行 `sh install-linux.sh` 即可自动识别架构、核对 SHA256SUMS 并安装。空间紧张时只复制 install-linux.sh，运行 `sh install-linux.sh --print` 查看需要的文件名，再复制对应压缩包和 SHA256SUMS，运行安装脚本。请从可信来源获取安装脚本和校验清单。安装完成后记下网页地址、指纹和管理密钥，跳至第 3 步。也可以按下面的步骤手动选包。
 
 1. 在路由器上运行 `uname -m`。常用对应关系为 x86_64 → amd64、aarch64 → arm64、armv7l → armv7、armv6l → armv6、i686 → 386。MIPS 需查看固件架构，`mipsel` 选 mipsle，大端选 mips。安装包采用静态编译，ARM 32 位和 MIPS 使用软浮点。请先确认闪存空间、系统时间和 HTTPS 根证书。
 2. 校验 SHA256SUMS，把匹配的 tar.gz 复制到设备的私有临时目录。以下用 amd64 举例，以 root 身份执行。
@@ -24,19 +24,21 @@ GoHomeEasy 面向没有公网 IPv4、希望从外面直连家中局域网的用�
 tar xzf gohomeeasy-linux-amd64.tar.gz
 cd gohomeeasy-linux-amd64
 ./gohomeeasy nat
-sh install.sh
-gohomeeasy keys
+GHE_MANAGE_LAN=1 sh install.sh
+GHE_WELCOME=1 gohomeeasy menu
 ```
 
 脚本会安装并启动服务、启用开机启动，更新时保留配置。OpenWrt 使用 procd，其他常见发行版使用 systemd。脚本尝试创建低权限用户 gohomeeasy。精简 OpenWrt 缺少创建用户工具时会告警并以 root 运行，建议先创建专用账号再安装。没有服务管理器时可直接运行 `./gohomeeasy init` 和 `./gohomeeasy serve`，也可在子命令前加 `-config /私有目录/config.json`。
 
-3. 在电脑上建立 SSH 隧道，把下方地址换成路由器地址，保持终端打开。
+<a id="lan"></a>
+### 在家里打开管理页
 
-```sh
-ssh -N -L 127.0.0.1:8788:127.0.0.1:8788 root@192.168.1.1
-```
+3. 同一局域网内，用手机或电脑直接打开安装时显示的地址，例如 `https://192.168.1.1:8788`。首次访问时，在浏览器证书详情核对 SHA-256 指纹。指纹不符就停止登录，回到安装终端或路由器菜单 8 核实。管理密钥与路由器密码不同。
+4. 登录后自动进入首次向导。管理密钥只在当前页面使用，刷新后需重新登录。不要在访客网络、公共网络或不可信设备上登录，不要把页面通过端口转发或反向代理发布到公网。
 
-4. 在电脑打开 [本机管理页](http://127.0.0.1:8788)，粘贴 `Admin` 密钥。依次选择「NAT 检测」「sing-box」「节点」「云端上报」「订阅与 Lucky」。密钥只在当前页面使用，刷新需重新登录。管理端固定绑定本机 8788，请勿向 WAN 或反向代理发布。
+交互安装优先采用本次 SSH 连接对应的家庭 IPv4 地址，或 OpenWrt 的 br-lan。在无法可靠确定地址时保留本机模式。仅同一子网能通过 HTTPS 访问。管理端口首选 8788，冲突时从 18788 开始选择偶数备用端口。订阅和 Lucky 通知仍只在回环地址提供，首选 8787，冲突时从 18787 开始选择奇数备用端口。以菜单 8 的实际端口为准。端口变化后请更新旧的 Lucky 通知地址。
+
+高级选项　`--no-menu` 全新安装默认只开放本机入口。路由器更换 IP 后，可在设备本地运行 `gohomeeasy web auto` 或指定 `gohomeeasy web 192.168.1.1`，换成实际家庭地址。只要本机管理可用 `gohomeeasy web off`。修改后在菜单 7 重启服务。菜单 8 显示地址和证书指纹。请保护配置旁的 `.https.pem` 文件，它包含私钥。
 
 ## 不另装代理，使用托管 sing-box
 
@@ -60,7 +62,7 @@ CLI 也可以用下列 node.json 和 `gohomeeasy put < node.json` 启用托管�
 {"id":"home","name":"家里","managed":true,"type":"ss","mode":"tcp","bind":18001,"target":28001,"stun":"stun.nextcloud.com:3478"}
 ```
 
-两条线路均从 [官方稳定版](https://github.com/SagerNet/sing-box/releases/latest) 获取元数据，使用 [GitHub 发布资产摘要](https://docs.github.com/en/rest/releases/assets) 校验 SHA-256，默认启动时和每 24 小时检查更新。GitHub API 不可用时，按随程序内置的 v1.14.11 清单校验，提示无法确认最新版，不会降级。镜像不提供校验依据。下载或校验失败不会替换已安装版本，候选版本启动失败会尝试用旧版恢复。核心位于配置目录下 sing-box/，更新期间需同时容纳压缩包、新旧核心和预留空间，建议可用空间至少 250 MiB。小闪存路由可将整个配置目录放在持久且允许执行程序的外置存储，或使用已有代理。原版 sing-box 的许可证及源码见 [上游项目](https://github.com/SagerNet/sing-box)。
+两条线路均从 [官方稳定版](https://github.com/SagerNet/sing-box/releases/latest) 获取元数据，使用 [GitHub 发布资产摘要](https://docs.github.com/en/rest/releases/assets) 校验 SHA-256，默认启动时和每 24 小时检查更新。GitHub API 不可用时，按随程序内置的 v1.14.11 清单校验，提示无法确认最新版，不会降级。镜像不提供校验依据。下载或校验失败不会替换已安装版本，候选版本启动失败会尝试用旧版恢复。核心位于配置目录下 sing-box/，下载时不再保存整份压缩包。小闪存路由可将整个配置目录放在持久且允许执行程序的外置存储，或使用已有代理。原版 sing-box 的许可证及源码见 [上游项目](https://github.com/SagerNet/sing-box)。
 
 ## NAT 检测和穿透
 
@@ -135,3 +137,19 @@ node.json 示例，替换为实际代理参数。
 ## 从源码构建
 
 使用 Go 1.23+、Node.js 24。修改 cloud 目录源码后运行 `node cloud/build.mjs` 更新四份可复制脚本。运行 `go test -race ./...`、`go vet ./...` 和 `node --test cloud/test.mjs`。运行 `sh deploy/build.sh dist amd64 arm64 mipsle` 生成指定安装包，省略架构则构建全部。构建与模拟测试无法代替目标硬件及外网实测。
+
+<a id="space"></a>
+## 路由器需要多少空间？
+
+以下为 GoHomeEasy v2.0.0-beta.2 和 [sing-box v1.14.11 官方 Linux 包](https://github.com/SagerNet/sing-box/releases/tag/v1.14.11)的文件大小，单位 MiB。每个下载包都核对过官方 SHA-256。实际占用会随版本、文件系统压缩和配置变化。
+
+| 架构 | 主程序 | sing-box 核心 | 两个程序常驻合计 | 省去的压缩包临时空间 |
+| --- | ---: | ---: | ---: | ---: |
+| ARM64 | 8.8 | 65.3 | 74.1 | 26.6 |
+| x86-64 | 9.5 | 70.1 | 79.6 | 28.9 |
+| ARMv7 | 9.3 | 63.4 | 72.6 | 22.8 |
+| MIPS 小端软浮点 | 10.4 | 73.3 | 83.6 | 21.7 |
+
+下载过程中只提取目标程序。完整下载通过官方 SHA-256 校验后才赋予执行权限。开始写入时还会检查磁盘可用空间，预留 8 MiB。升级期间会保留旧核心，待新核心启动并保存成功后移除。旧版升级到大小相近的新版，按上表估算需另有约 72～82 MiB 空间。GoHomeEasy 自身安装还要在临时目录放架构包及安装文件，建议临时目录有约 16 MiB 可用。以上均为文件大小，不能用来估算运行内存。
+
+小闪存可直接选择已有代理。若系统已安装可执行的 `/usr/bin/sing-box` 或 `/usr/local/bin/sing-box`，也可在核心来源选择「复用系统已安装的 sing-box」，或执行 `gohomeeasy box system`。这种方式使用独立进程和配置，更新由系统负责。已有服务占用的端口请避开。切换来源不会主动删除先前下载的缓存。
