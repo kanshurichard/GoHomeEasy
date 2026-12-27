@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"net/netip"
 	"strings"
 )
 
@@ -106,9 +107,15 @@ func (a *App) status() map[string]any {
 		}
 		states[n.ID] = s
 	}
-	return map[string]any{"nodes": states, "singbox": a.boxStatus, "platform": platform(), "source": a.cfg.Box.Source, "cloud": a.syncStatus, "rev": a.rev, "deployment": a.deployment}
+	return map[string]any{"nodes": states, "singbox": a.boxStatus, "platform": platform(), "source": a.cfg.Box.Source, "cloud": a.syncStatus, "rev": a.rev, "deployment": a.deployment, "web": a.web}
 }
 func (a *App) admin() http.Handler {
+	a.Lock()
+	addr := a.cfg.adminAddr()
+	a.Unlock()
+	return a.adminHandler(addr, netip.Prefix{})
+}
+func (a *App) adminHandler(addr string, p netip.Prefix) http.Handler {
 	files, _ := fs.Sub(assets, "web")
 	static := http.FileServer(http.FS(files))
 	mux := http.NewServeMux()
@@ -194,11 +201,7 @@ func (a *App) admin() http.Handler {
 		})
 	})
 	return secure(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Host != "127.0.0.1:8788" && r.Host != "localhost:8788" {
-			denied(w)
-			return
-		}
-		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host {
+		if !allowedAdmin(r, addr, p) {
 			denied(w)
 			return
 		}

@@ -49,7 +49,7 @@ tar -cf - install-linux.sh SHA256SUMS "$package" | ssh -S "$sock" -T "$target" '
     d=$(mktemp -d)
     trap '\''rm -rf "$d"'\'' EXIT
     tar -xf - -C "$d"
-    sh "$d/install-linux.sh" '"${2:---no-menu}"
+    GHE_MANAGE_LAN='"$menu"' sh "$d/install-linux.sh" '"${2:---no-menu}"
 if [ "$menu" = 1 ]; then
-    ssh -S "$sock" -t "$target" 'PATH=/usr/local/bin:/usr/bin:$PATH; gohomeeasy menu'
+    ssh -S "$sock" -t "$target" 'PATH=/usr/local/bin:/usr/bin:$PATH; GHE_WELCOME=1 gohomeeasy menu'
 fi

@@ -11,7 +11,7 @@ import (
 
 func subscriptionCode(link string) (*qrcode.QRCode, error) {
 	u, err := url.Parse(link)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.Fragment != "" || (u.Scheme != "https" && !(u.Scheme == "http" && u.Host == publicAddr)) || u.Query().Get("api_key") == "" {
+	if err != nil || u.Hostname() == "" || u.User != nil || u.Fragment != "" || (u.Scheme != "https" && !(u.Scheme == "http" && u.Hostname() == "127.0.0.1" && u.Port() != "")) || u.Query().Get("api_key") == "" {
 		return nil, errors.New("请检查订阅地址和读取密钥")
 	}
 	qr, err := qrcode.New(link, qrcode.Medium)

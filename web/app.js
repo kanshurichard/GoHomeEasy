@@ -37,6 +37,7 @@ function el(tag,text,cls) {
 }
 async function refresh() {
   config = await api("config");
+  document.querySelectorAll(".notifyURL").forEach(item=>item.textContent=localBase());
   $("boxSource").value = config.box.source;
   $("boxManual").value = String(config.box.manual);
   $("url").value = config.cloud.url;
@@ -180,11 +181,12 @@ $("disconnect").onclick = action(async()=>{
   await api("cloud","PUT",{url:"",key:""});
   await refresh();
 });
+function localBase(){return "http://127.0.0.1:"+(config.sub_port||8787)+"/";}
 function setBase() {
   const local = $("source").value === "local";
   $("keyLabel").hidden = local;
   $("key").placeholder = config.cloud.read_key ? "使用已保存的密钥" : "";
-  $("base").value = local ? "http://127.0.0.1:8787/" : config.cloud.url;
+  $("base").value = local ? localBase() : config.cloud.url;
 }
 $("source").onchange = setBase;
 async function copy(text) {await navigator.clipboard.writeText(text);show("已复制，请妥善保管");}
@@ -193,7 +195,7 @@ document.querySelectorAll("[data-format]").forEach(b=>b.onclick = action(async()
   const key = local ? config.read : $("key").value.trim() || ($("base").value === config.cloud.url && config.cloud.read_key);
   if (!key) throw Error("请输入云端读取密钥");
   const u = new URL($("base").value);
-  if (u.protocol !== "https:" && !(local && u.origin === "http://127.0.0.1:8787")) throw Error("请使用 HTTPS 地址");
+  if (u.protocol !== "https:" && !(local && u.origin+"/" === localBase())) throw Error("请使用 HTTPS 地址");
   u.searchParams.set("api_key",key);
   u.searchParams.set("format",b.dataset.format);
   await presentLink(u.href,local);

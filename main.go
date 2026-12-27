@@ -7,11 +7,12 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -27,7 +28,8 @@ const usage = `gohomeeasy [-config /etc/gohomeeasy/config.json] COMMAND
   doctor               检查本机服务、代理和订阅
   version              显示版本
   init                 创建配置与随机密钥
-  serve                前台运行（管理 127.0.0.1:8788，订阅 127.0.0.1:8787）
+  serve                前台运行（端口占用时自动避让）
+  web auto|IP|off      设置局域网 HTTPS 管理地址，重启服务生效
   keys                 显示本机密钥
   platform             显示本机 sing-box 下载架构，无需启动服务
   nat [host:port]      检测 UDP NAT 类型，无需启动服务
@@ -37,7 +39,7 @@ const usage = `gohomeeasy [-config /etc/gohomeeasy/config.json] COMMAND
   cloud < cloud.json   设置云端上报，用 {"url":"","key":""} 停用
   deploy cf|aws [--apply]  预览云端部署，--apply 新建资源并连接
   sync                 立即重新上报
-  box github|cn [manual]  设置下载源，默认自动更新
+  box github|cn|system [manual]  设置下载源，默认自动更新
   box update            检查更新并重载托管服务
   rotate admin|read|write  轮换指定密钥`
 
@@ -71,6 +73,11 @@ func run(path string, args []string) error {
 	}
 	cmd := args[0]
 	switch cmd {
+	case "web":
+		if len(args) != 2 {
+			return errors.New(usage)
+		}
+		return configureWeb(path, args[1])
 	case "version":
 		fmt.Println(version)
 		return nil
@@ -150,7 +157,7 @@ func run(path string, args []string) error {
 			method, route = "POST", "box/update"
 			break
 		}
-		if len(args) < 2 || len(args) > 3 || len(args) == 3 && args[2] != "manual" || args[1] != "github" && args[1] != "cn" {
+		if len(args) < 2 || len(args) > 3 || len(args) == 3 && args[2] != "manual" || args[1] != "github" && args[1] != "cn" && args[1] != "system" {
 			return errors.New(usage)
 		}
 		method, route = "PUT", "box"
@@ -179,7 +186,7 @@ func run(path string, args []string) error {
 	default:
 		return errors.New(usage)
 	}
-	req, e := http.NewRequest(method, "http://"+adminAddr+"/api/"+route, body)
+	req, e := http.NewRequest(method, "http://"+c.adminAddr()+"/api/"+route, body)
 	if e != nil {
 		return e
 	}
@@ -208,25 +215,55 @@ func server(h http.Handler) *http.Server {
 	return &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
 }
 func serve(path string, c Config) error {
-	admin, e := net.Listen("tcp4", adminAddr)
+	var lan netip.Prefix
+	var note string
+	data, _ := os.ReadFile(path + ".lan")
+	ip := strings.TrimSpace(string(data))
+	if ip != "" && ip != "off" {
+		lan = pickLAN(lanNetworks(), ip, "")
+		if !lan.IsValid() {
+			note = "未找到已设置的家庭网络地址，暂时只允许本机管理"
+		}
+	}
+	admin, external, port, e := reserve(c, true, lan)
+	if e != nil && lan.IsValid() {
+		note = "局域网端口不可用，暂时只允许本机管理"
+		admin, external, port, e = reserve(c, true, netip.Prefix{})
+	}
 	if e != nil {
 		return e
 	}
 	defer admin.Close()
-	public, e := net.Listen("tcp4", publicAddr)
+	if external != nil {
+		defer external.Close()
+	}
+	public, _, sub, e := reserve(c, false, netip.Prefix{})
 	if e != nil {
 		return e
 	}
 	defer public.Close()
+	if c.AdminPort != port || c.SubPort != sub {
+		c.AdminPort = port
+		c.SubPort = sub
+		if e = save(path, c); e != nil {
+			return e
+		}
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	a := newApp(ctx, path, c)
 	defer func() { stop(); <-a.boxDone }()
+	a.web.Note = note
+	if external != nil {
+		if srv := a.serveLAN(ctx, external, lan); srv != nil {
+			defer srv.Close()
+		}
+	}
 	errors := make(chan error, 2)
 	s1, s2 := server(a.admin()), server(a.public())
 	go func() { errors <- s1.Serve(admin) }()
 	go func() { errors <- s2.Serve(public) }()
-	fmt.Println("GoHomeEasy · http://" + adminAddr)
+	fmt.Println("GoHomeEasy · http://" + c.adminAddr())
 	select {
 	case <-ctx.Done():
 	case err := <-errors:

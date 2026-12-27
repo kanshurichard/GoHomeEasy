@@ -244,3 +244,41 @@ func TestManagedRollback(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestStreamingInstall(t *testing.T) {
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	payload := bytes.Repeat([]byte("binary"), 1024)
+	if err := tw.WriteHeader(&tar.Header{Name: "demo/sing-box", Mode: 0755, Size: int64(len(payload))}); err != nil {
+		t.Fatal(err)
+	}
+	tw.Write(payload)
+	tw.Close()
+	gz.Close()
+	dir := t.TempDir()
+	a := asset{Name: "demo.tar.gz", Size: int64(buf.Len()), Digest: fmt.Sprintf("sha256:%x", sha256.Sum256(buf.Bytes()))}
+	for _, invalid := range [][]byte{buf.Bytes()[:buf.Len()-2], append(bytes.Clone(buf.Bytes()), '!')} {
+		if _, e := unpackVerified(bytes.NewReader(invalid), dir, a); e == nil {
+			t.Fatal("accepted invalid archive")
+		}
+	}
+	bad := a
+	bad.Digest = "sha256:" + strings.Repeat("0", 64)
+	if _, e := unpackVerified(bytes.NewReader(buf.Bytes()), dir, bad); e == nil {
+		t.Fatal("wrong digest")
+	}
+	if files, _ := os.ReadDir(dir); len(files) != 0 {
+		t.Fatal("partial files left behind")
+	}
+	path, e := unpackVerified(bytes.NewReader(buf.Bytes()), dir, a)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if files, _ := os.ReadDir(dir); len(files) != 1 {
+		t.Fatal("extra files")
+	}
+	if stat, e := os.Stat(path); e != nil || stat.Mode().Perm() != 0700 || stat.Size() != int64(len(payload)) {
+		t.Fatal("wrong mode or size")
+	}
+}

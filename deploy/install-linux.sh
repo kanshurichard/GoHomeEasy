@@ -121,10 +121,13 @@ install_main() {
     echo "✓ 安装包校验通过"
     if [ "$verify" = 1 ]; then return; fi
     tar -xzf "$archive" -C "$tmp"
+    if [ "$menu" = 1 ] && ( : </dev/tty ) 2>/dev/null; then export GHE_MANAGE_LAN=1; fi
     sh "$tmp/$name/install.sh"
+    rm -rf "$tmp"
+    trap - EXIT
     if [ "$menu" = 1 ] && ( : </dev/tty ) 2>/dev/null; then
         PATH=/usr/local/bin:/usr/bin:$PATH
-        gohomeeasy menu </dev/tty
+        GHE_WELCOME=1 gohomeeasy menu </dev/tty
     fi
 }
 install_main "$@"

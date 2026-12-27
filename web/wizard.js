@@ -65,10 +65,10 @@ function updateNodeForm() {
   const target=$("wTarget").value;
   $("wNotice").textContent = (mode==="tcp" ? "在所有 IPv4 接口监听 18001，转发到本机代理端口 "+target+"。" :
     managed ? "代理在所有 IPv4 接口监听 "+target+"，请检查防火墙。" : "请确认已有代理需要密码。")+
-    (managed ? "自动匹配 "+latest.platform+"，校验官方摘要。" : "")+
+    (managed ? ($("wSource").value==="system" ? "复用系统核心，更新由系统负责。" : "自动匹配 "+latest.platform+"，校验官方摘要。") : "")+
     (config.cloud.url ? "已连接云端，节点就绪后会同步地址和凭据。" : "");
 }
-$("wMode").onchange = $("wTarget").oninput = updateNodeForm;
+$("wSource").onchange = $("wMode").onchange = $("wTarget").oninput = updateNodeForm;
 $("wManaged").onchange=()=>{
   $("wTarget").value = $("wManaged").value==="yes" ? 28001 : 8000;
   $("wPassword").value="";

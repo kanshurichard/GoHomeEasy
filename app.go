@@ -25,13 +25,15 @@ type Cloud struct {
 	Key     string `json:"key"`
 }
 type Config struct {
-	Setup string      `json:"setup,omitempty"`
-	Box   BoxSettings `json:"box"`
-	Admin string      `json:"admin,omitempty"`
-	Read  string      `json:"read"`
-	Write string      `json:"write"`
-	Cloud Cloud       `json:"cloud"`
-	Nodes []Node      `json:"nodes"`
+	AdminPort Port        `json:"admin_port,omitempty"`
+	SubPort   Port        `json:"sub_port,omitempty"`
+	Setup     string      `json:"setup,omitempty"`
+	Box       BoxSettings `json:"box"`
+	Admin     string      `json:"admin,omitempty"`
+	Read      string      `json:"read"`
+	Write     string      `json:"write"`
+	Cloud     Cloud       `json:"cloud"`
+	Nodes     []Node      `json:"nodes"`
 }
 
 func token() string {
@@ -48,8 +50,8 @@ func (c *Config) validate() error {
 	if c.Box.Source == "" {
 		c.Box.Source = "github"
 	}
-	if c.Box.Source != "github" && c.Box.Source != "cn" {
-		return errors.New("请选择 github 或 cn")
+	if c.Box.Source != "github" && c.Box.Source != "cn" && c.Box.Source != "system" {
+		return errors.New("请选择 github、cn 或 system")
 	}
 	if len(c.Admin) < 32 || len(c.Read) < 32 || len(c.Write) < 32 || c.Read == c.Write || c.Admin == c.Read || c.Admin == c.Write {
 		return errors.New("需要三个独立的随机密钥")
@@ -66,7 +68,16 @@ func (c *Config) validate() error {
 	if len(c.Nodes) > 64 {
 		return errors.New("最多 64 个节点")
 	}
+	if (c.AdminPort != 0 && c.AdminPort != 8788 && (c.AdminPort < 18788 || c.AdminPort > 18826 || c.AdminPort%2 != 0)) || (c.SubPort != 0 && c.SubPort != 8787 && (c.SubPort < 18787 || c.SubPort > 18825 || c.SubPort%2 != 1)) {
+		return errors.New("管理或订阅端口无效")
+	}
 	ids, names, ports := map[string]bool{}, map[string]bool{}, map[Port]bool{8787: true, 8788: true}
+	if c.AdminPort != 0 {
+		ports[c.AdminPort] = true
+	}
+	if c.SubPort != 0 {
+		ports[c.SubPort] = true
+	}
 	for i := range c.Nodes {
 		n := &c.Nodes[i]
 		if e := n.validate(); e != nil {
@@ -193,6 +204,7 @@ type worker struct {
 	state  mapping
 }
 type App struct {
+	web                         webInfo
 	deployment                  deploymentStatus
 	boxWake, boxUpdate, boxDone chan struct{}
 	boxStatus                   string

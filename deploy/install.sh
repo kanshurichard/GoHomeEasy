@@ -34,6 +34,9 @@ mv -f "$tmp" "$bin"
 if [ ! -e /etc/gohomeeasy/config.json ]; then
     "$bin" init >/dev/null
 fi
+if [ "${GHE_MANAGE_LAN:-0}" = 1 ]; then
+    "$bin" web setup || echo "局域网管理暂未开启。"
+fi
 if ! id gohomeeasy >/dev/null 2>&1; then
     if command -v useradd >/dev/null; then
         useradd -r -M -d /nonexistent -s /bin/false gohomeeasy

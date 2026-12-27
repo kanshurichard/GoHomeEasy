@@ -25,6 +25,7 @@ import (
 var version = "dev"
 
 type serviceStatus struct {
+	Web        webInfo           `json:"web"`
 	Deployment deploymentStatus  `json:"deployment"`
 	Nodes      map[string]string `json:"nodes"`
 	Cloud      string            `json:"cloud"`
@@ -165,7 +166,7 @@ func (m *menu) call(method, route string, payload, out any) error {
 		}
 		body = bytes.NewReader(b)
 	}
-	req, e := http.NewRequest(method, "http://"+adminAddr+"/api/"+route, body)
+	req, e := http.NewRequest(method, "http://"+m.cfg.adminAddr()+"/api/"+route, body)
 	if e != nil {
 		return e
 	}
@@ -227,6 +228,12 @@ func (m *menu) loop() error {
 		}
 		if m.first {
 			m.first = false
+			if m.offline == nil && m.terminal && os.Getenv("GHE_WELCOME") == "1" {
+				m.webDetails()
+				if m.status.Web.URL != "" {
+					m.say("管理密钥（请私下保存）  %s\n可直接在浏览器登录，也可以在此继续配置。", m.cfg.Admin)
+				}
+			}
 			if m.offline == nil && (m.forceWizard || m.cfg.needsSetup()) {
 				if err := m.wizard(); err != nil {
 					m.say("! %v", err)
@@ -240,6 +247,9 @@ func (m *menu) loop() error {
 		} else {
 			m.say("  服务运行中  ·  %d 个节点  ·  云端 %s", len(m.cfg.Nodes), m.status.Cloud)
 			m.say("  sing-box  %s", m.status.Singbox)
+			if m.status.Web.URL != "" {
+				m.say("  网页管理  %s", m.status.Web.URL)
+			}
 		}
 		m.say("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
 		if len(m.cfg.Nodes) == 0 {
@@ -536,13 +546,17 @@ func (m *menu) node(n Node, quick bool) error {
 
 func (m *menu) box() error {
 	m.say("当前 %s · %s · %s", platform(), m.status.Singbox, m.cfg.Box.Source)
-	if m.cfg.Box.Manual {
+	if m.cfg.Box.Source == "system" {
+		m.say("使用系统自带核心，更新由系统负责。")
+	} else if m.cfg.Box.Manual {
 		m.say("目前为手动更新。")
 	} else {
 		m.say("启动时及每天自动检查更新。")
 	}
 	b := m.cfg.Box
-	switch m.choose("sing-box 设置", 0, "使用 GitHub 官方", "使用国内加速镜像 ghproxy.net（第三方）", "切换自动 / 手动更新", "立即检查更新并重载") {
+	switch m.choose("sing-box 设置", 0, "使用 GitHub 官方", "使用国内加速镜像 ghproxy.net（第三方）", "切换自动 / 手动更新", "立即检查更新并重载", "复用系统已安装的 sing-box（节省空间）") {
+	case 5:
+		b.Source = "system"
 	case 1:
 		b.Source = "github"
 	case 2:
@@ -610,10 +624,10 @@ func (m *menu) link(mode int) error {
 		if n.ID == "" || !m.confirm("将在屏幕显示写入密钥，确认？") {
 			return nil
 		}
-		m.say("POST http://%s/\nContent-Type: application/json\nAuthorization: Bearer %s\n\n{\"id\":\"%s\",\"ip\":\"#{ip}\",\"port\":\"#{port}\"}", publicAddr, m.cfg.Write, n.ID)
+		m.say("POST http://%s/\nContent-Type: application/json\nAuthorization: Bearer %s\n\n{\"id\":\"%s\",\"ip\":\"#{ip}\",\"port\":\"#{port}\"}", m.cfg.publicAddr(), m.cfg.Write, n.ID)
 		return nil
 	}
-	u, key := "http://"+publicAddr+"/", m.cfg.Read
+	u, key := "http://"+m.cfg.publicAddr()+"/", m.cfg.Read
 	if mode == 1 {
 		u = m.line("云端订阅地址", m.cfg.Cloud.URL, false)
 		if u == m.cfg.Cloud.URL && m.cfg.Cloud.ReadKey != "" {
@@ -673,11 +687,11 @@ func (m *menu) doctor() error {
 			m.say("✓ %s 的本机 TCP 端口 %d 可连接", n.ID, n.Target)
 		}
 	}
-	req, _ := http.NewRequest("GET", "http://"+publicAddr+"/?format=raw", nil)
+	req, _ := http.NewRequest("GET", "http://"+m.cfg.publicAddr()+"/?format=raw", nil)
 	req.Header.Set("Authorization", "Bearer "+m.cfg.Read)
 	res, e := m.client.Do(req)
 	if e != nil {
-		return errors.New("请检查本机订阅服务 8787")
+		return fmt.Errorf("请检查本机订阅服务 %s", m.cfg.publicAddr())
 	}
 	defer res.Body.Close()
 	if res.StatusCode == 204 {
@@ -694,8 +708,16 @@ func (m *menu) doctor() error {
 	m.say("最后请关闭手机 Wi-Fi，刷新订阅，访问家里设备的局域网地址。")
 	return nil
 }
+func (m *menu) webDetails() {
+	if w := m.status.Web; w.URL != "" {
+		m.say("家庭网络管理页  %s\n首次连接请核对自签名证书 SHA-256\n%s", w.URL, w.Fingerprint)
+	} else {
+		m.say("仅允许本机管理 http://%s  %s", m.cfg.adminAddr(), w.Note)
+	}
+	m.say("本机订阅和 Lucky 通知  http://%s/", m.cfg.publicAddr())
+}
 func (m *menu) keys() error {
-	m.say("电脑运行 ssh -N -L 127.0.0.1:8788:127.0.0.1:8788 root@路由器地址\n打开 http://127.0.0.1:8788，使用管理密钥。")
+	m.webDetails()
 	switch m.choose("网页管理与密钥", 0, "显示管理密钥", "显示本机订阅与通知密钥", "更换一把密钥") {
 	case 1:
 		if m.confirm("确认在屏幕显示管理密钥？") {

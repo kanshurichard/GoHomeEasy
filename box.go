@@ -138,6 +138,16 @@ type downloaded struct {
 	err       error
 }
 
+// Only documented system locations are allowed. Never execute a path supplied by the web UI.
+func systemBox() string {
+	for _, path := range []string{"/usr/bin/sing-box", "/usr/local/bin/sing-box"} {
+		if info, e := os.Stat(path); e == nil && info.Mode().IsRegular() && info.Mode().Perm()&0111 != 0 && info.Mode().Perm()&0022 == 0 {
+			return path
+		}
+	}
+	return ""
+}
+
 func (a *App) manageBox() {
 	defer close(a.boxDone)
 	base, _ := filepath.Abs(filepath.Dir(a.path))
@@ -228,8 +238,29 @@ func (a *App) manageBox() {
 			a.boxState("无法创建 sing-box 目录", nil)
 			continue
 		}
-		if first {
-			bin, version = cached(dir)
+		usingSystem := settings.Source == "system"
+		if first || (last.Source == "system") != usingSystem {
+			if usingSystem {
+				bin, version = systemBox(), "系统版"
+			} else {
+				bin, version = cached(dir)
+			}
+			reload = true
+			check = nil
+		}
+		if usingSystem && bin == "" {
+			bin = systemBox()
+			if bin == "" {
+				p.stop()
+				p = nil
+				current = nil
+				exited = nil
+				a.boxState("未找到可执行的 /usr/bin/sing-box 或 /usr/local/bin/sing-box，请先安装或改用官方下载", nil)
+				retry = time.After(time.Minute)
+				last = settings
+				first = false
+				continue
+			}
 		}
 		if first || settings != last {
 			note = ""
@@ -240,6 +271,9 @@ func (a *App) manageBox() {
 		}
 		first = false
 		last = settings
+		if usingSystem {
+			note = " · 由系统更新"
+		}
 		if candidate.err != nil {
 			reload = false
 			note = " · " + candidate.err.Error()
@@ -256,7 +290,7 @@ func (a *App) manageBox() {
 				check = time.After(24 * time.Hour)
 			}
 		}
-		if pending == nil && (force || refresh && !settings.Manual || bin == "" && candidate.err == nil && candidate.path == "") {
+		if !usingSystem && pending == nil && (force || refresh && !settings.Manual || bin == "" && candidate.err == nil && candidate.path == "") {
 			ctx, stop := context.WithCancel(a.ctx)
 			cancel = stop
 			result := make(chan downloaded, 1)
@@ -272,10 +306,14 @@ func (a *App) manageBox() {
 			next = candidate.path
 		}
 		if next == "" {
+			p.stop()
+			p = nil
+			current = nil
+			exited = nil
 			a.boxState("尚未安装"+note, nil)
 			continue
 		}
-		if p == nil || !bytes.Equal(desired, current) || candidate.path != "" || reload && candidate.tag != "" {
+		if p == nil || !bytes.Equal(desired, current) || candidate.path != "" || reload && (usingSystem || candidate.tag != "" || refresh) {
 			reload = false
 			ctx, stop := context.WithTimeout(a.ctx, 20*time.Second)
 			err := boxCmd(ctx, next, "check", desired).Run()
@@ -290,7 +328,7 @@ func (a *App) manageBox() {
 					var installed string
 					installed, err = installBox(dir, next, candidate.tag)
 					if err == nil {
-						if bin != "" && bin != installed {
+						if bin != "" && bin != installed && filepath.Dir(bin) == dir {
 							os.Remove(bin)
 						}
 						bin, version = installed, candidate.tag

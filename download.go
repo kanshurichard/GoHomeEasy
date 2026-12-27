@@ -181,9 +181,6 @@ func download(ctx context.Context, dir, source, prior string) (string, string, b
 	if e != nil {
 		return "", "", online, e
 	}
-	if !spaceFor(dir, a.Size) {
-		return "", "", online, errors.New("存储空间不足，无法下载 sing-box")
-	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
 	body, e := getHTTPS(ctx, archiveURL(r.Tag, a, source))
@@ -191,25 +188,40 @@ func download(ctx context.Context, dir, source, prior string) (string, string, b
 		return "", "", online, e
 	}
 	defer body.Close()
-	tmp, e := os.CreateTemp(dir, ".archive-*")
-	if e != nil {
-		return "", "", online, e
+	path, e := unpackVerified(body, dir, a)
+	return path, r.Tag, online, e
+}
+
+// Stream a single named member into a non-executable temporary file. Hash
+// the entire compressed response, including bytes following that member.
+func unpackVerified(body io.Reader, dir string, a asset) (string, error) {
+	if a.Size <= 0 || a.Size > archiveLimit {
+		return "", errors.New("无效下载大小")
 	}
-	defer os.Remove(tmp.Name())
-	defer tmp.Close()
 	hash := sha256.New()
-	n, e := io.Copy(io.MultiWriter(tmp, hash), io.LimitReader(body, a.Size+1))
-	if e != nil || n != a.Size {
-		return "", "", online, errors.New("下载不完整，请检查空间或切换下载源")
+	limited := &io.LimitedReader{R: body, N: a.Size + 1}
+	stream := io.TeeReader(limited, hash)
+	path, err := extract(stream, dir, a.Name)
+	if err != nil {
+		return "", err
+	}
+	valid := false
+	defer func() {
+		if !valid {
+			os.Remove(path)
+		}
+	}()
+	if _, err = io.Copy(io.Discard, stream); err != nil || limited.N != 1 {
+		return "", errors.New("下载不完整或大小异常")
 	}
 	if "sha256:"+hex.EncodeToString(hash.Sum(nil)) != a.Digest {
-		return "", "", online, errors.New("官方 SHA-256 校验失败，已拒绝安装")
+		return "", errors.New("官方 SHA-256 校验失败，已拒绝安装")
 	}
-	if _, e = tmp.Seek(0, 0); e != nil {
-		return "", "", online, e
+	if err = os.Chmod(path, 0700); err != nil {
+		return "", err
 	}
-	path, e := extract(tmp, dir, a.Name)
-	return path, r.Tag, online, e
+	valid = true
+	return path, nil
 }
 func extract(src io.Reader, dir, name string) (string, error) {
 	gz, e := gzip.NewReader(src)
@@ -230,16 +242,13 @@ func extract(src io.Reader, dir, name string) (string, error) {
 			return "", errors.New("归档条目无效")
 		}
 		if !spaceFor(dir, h.Size) {
-			return "", errors.New("存储空间不足，无法解压 sing-box")
+			return "", fmt.Errorf("安装新核心需要约 %d MiB 可用空间（含 8 MiB 余量），可改用系统已有的 sing-box", (h.Size+(1<<20)-1)/(1<<20)+8)
 		}
 		f, e := os.CreateTemp(dir, ".candidate-*")
 		if e != nil {
 			return "", e
 		}
 		_, e = io.CopyN(f, tr, h.Size)
-		if e == nil {
-			e = f.Chmod(0700)
-		}
 		if e == nil {
 			e = f.Sync()
 		}

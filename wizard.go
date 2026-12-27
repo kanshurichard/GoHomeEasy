@@ -68,11 +68,11 @@ func (m *menu) wizard() error {
 		}
 		source := m.cfg.Box.Source
 		if quick == 1 {
-			choice := m.choose("下载 sing-box · 自动匹配 "+platform(), choiceIndex(source, []string{"github", "cn"}), "GitHub 官方", "国内镜像 ghproxy.net（第三方，校验官方摘要）")
+			choice := m.choose("选择 sing-box · 自动匹配 "+platform(), choiceIndex(source, []string{"github", "cn", "system"}), "GitHub 官方", "国内镜像 ghproxy.net（第三方，校验官方摘要）", "复用系统已有的 sing-box，省去下载与额外存储")
 			if choice == 0 {
 				return nil
 			}
-			source = []string{"", "github", "cn"}[choice]
+			source = []string{"", "github", "cn", "system"}[choice]
 		}
 		m.wizardSource = source
 		m.cfg.Box.Source = source

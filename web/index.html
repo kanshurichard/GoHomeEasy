@@ -15,9 +15,9 @@
 </div></header>
 <main class="wrap">
 <form class="panel narrow" id="login">
-<small>本机管理</small>
+<small>家庭网络管理</small>
 <h1>管理家庭节点</h1>
-<p>在路由器上运行 <code>gohomeeasy keys</code>，复制 Admin 密钥。刷新页面后需重新登录。</p>
+<p>使用安装完成时显示的管理密钥。首次登录前请核对证书指纹。找不到密钥时，在路由器菜单中选择 8 → 1。</p>
 <label>管理密钥<input id="token" type="password" required autocomplete="off" autofocus></label>
 <button class="primary">登录</button>
 </form>
@@ -31,7 +31,7 @@
 <label>家里的网络<select id="wMode"><option value="tcp">没有公网 IP · 内置 TCP 穿透</option><option value="lucky">已有 Lucky · 沿用现有穿透</option><option value="static">已有固定入口 · 填写地址</option></select></label>
 <div class="grid" hidden id="wStatic"><label>外网 IP 或域名<input id="wHost"></label><label>外网端口<input type="number" min="1" max="65535" id="wPort"></label></div>
 <label>谁来运行 SS？<select id="wManaged"><option value="yes">自动安装 sing-box 并生成密码（推荐）</option><option value="no">我已经有 SS 服务</option></select></label>
-<label id="sourceLabel">下载线路<select id="wSource"><option value="github">GitHub 官方</option><option value="cn">国内加速镜像 · ghproxy.net（第三方）</option></select></label>
+<label id="sourceLabel">核心来源<select id="wSource"><option value="github">GitHub 官方</option><option value="cn">国内加速镜像 · ghproxy.net（第三方）</option><option value="system">复用系统已安装的 sing-box · 节省空间</option></select></label>
 <div id="wExisting" hidden><label>加密方式<input id="wMethod" value="chacha20-ietf-poly1305"></label><label>已有 SS 密码<input id="wPassword" type="password" autocomplete="off"></label></div>
 <div class="grid"><label>在手机上显示的名字<input id="wName" value="家里" required></label><label id="targetLabel">本机 SS 端口<input type="number" min="1" max="65535" value="28001" id="wTarget"></label></div>
 <p class="note" id="wNotice"></p>
@@ -41,7 +41,7 @@
 <h1>家里准备好了吗？</h1>
 <div id="wList" aria-live="polite"></div>
 <p id="wBox"></p>
-<div id="wLucky" hidden><p>将同机 Lucky 的规则指向代理端口，设置 POST 到 http://127.0.0.1:8787/，填入下列两项并触发通知。请求头含密钥，请勿转发。</p>
+<div id="wLucky" hidden><p>将同机 Lucky 的规则指向代理端口，设置 POST 到 <code class="notifyURL">http://127.0.0.1:8787/</code>，填入下列两项并触发通知。请求头含密钥，请勿转发。</p>
 <select aria-label="Lucky 节点" id="wLuckyNode"></select><div class="bar buttons"><button id="wHeaders">复制请求头</button><button id="wBody">复制请求体</button></div></div>
 <p>首次下载可能需要几分钟。已映射表示已拿到地址，最后还要用手机流量验证。可以先设置订阅。</p>
 <div class="bar buttons"><button class="primary" id="toCloud">下一步 · 云端订阅</button><button id="wRefresh">刷新状态</button><button id="wNat">进入 NAT 检测</button></div>
@@ -123,8 +123,8 @@
 <form id="boxForm" class="panel">
 <h2 id="boxStatus">未启用</h2><small id="platform"></small>
 <p>先选择下载源并保存。添加节点时选择「内置 sing-box」即可自动安装并运行，删除最后一个托管节点后停止。更新期间连接可能短暂中断。</p>
-<label>下载源<select id="boxSource"><option value="github">GitHub 官方 · SagerNet/sing-box</option><option value="cn">国内加速镜像 · ghproxy.net（第三方）</option></select></label>
-<p id="mirrorHint">仅从所选线路下载。两种线路均使用 GitHub 官方摘要校验。无法获取最新清单时使用程序内置的已核验版本，不会降级。</p>
+<label>核心来源<select id="boxSource"><option value="github">GitHub 官方 · SagerNet/sing-box</option><option value="cn">国内加速镜像 · ghproxy.net（第三方）</option><option value="system">复用系统已安装的 sing-box · 节省空间</option></select></label>
+<p id="mirrorHint">选择系统版时，直接运行 /usr/bin/sing-box 或 /usr/local/bin/sing-box，由系统负责更新。选择下载时，边下载边解压。两种线路均使用 GitHub 官方摘要校验。无法获取最新清单时使用程序内置的已核验版本，不会降级。</p>
 <label>更新方式<select id="boxManual"><option value="false">启动时及每 24 小时自动检查</option><option value="true">首次安装后手动更新</option></select></label>
 <div class="bar buttons"><button class="primary">保存设置</button><button type="button" id="boxUpdate">检查更新并重载</button></div>
 </form>
@@ -166,7 +166,7 @@
 </div>
 <div class="panel">
 <h2>接收本机 Lucky 通知</h2>
-<p>先添加 Lucky 节点，再在同一台设备的 Lucky 规则中设置 POST 到 <code>http://127.0.0.1:8787/</code>。复制下列请求头和所选节点的请求体。</p>
+<p>先添加 Lucky 节点，再在同一台设备的 Lucky 规则中设置 POST 到 <code class="notifyURL">http://127.0.0.1:8787/</code>。复制下列请求头和所选节点的请求体。</p>
 <label>Lucky 节点<select id="lucky"></select></label>
 <div class="bar buttons"><button id="headers">复制请求头</button><button id="payload">复制请求体</button></div>
 </div>
