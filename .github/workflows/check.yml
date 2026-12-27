@@ -41,3 +41,28 @@ jobs:
           sudo /usr/local/bin/gohomeeasy status
           sudo sh dist/install-linux.sh --no-menu
           sudo systemctl is-active gohomeeasy
+  live-install:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/router-backend' && startsWith(github.event.head_commit.message, 'Activate ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install from the public GitHub URL in the README
+        run: |
+          set -eu
+          read -r version digest < deploy/channel.txt
+          for attempt in 1 2 3 4; do
+            curl -fsSL --max-time 15 https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/channel.txt -o /tmp/channel && cmp /tmp/channel deploy/channel.txt && break
+            sleep 10
+          done
+          cmp /tmp/channel deploy/channel.txt
+          grep '^(' README.md | head -1 > /tmp/online-install
+          sudo sh /tmp/online-install
+          sudo systemctl is-active gohomeeasy
+          test "$(sudo /usr/local/bin/gohomeeasy version)" = "$version"
+          sudo /usr/local/bin/gohomeeasy status
+          sudo sh /tmp/online-install
+          sudo systemctl is-active gohomeeasy
+          sudo /usr/local/bin/gohomeeasy status
