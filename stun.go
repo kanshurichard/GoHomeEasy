@@ -121,6 +121,8 @@ func serveTCP(ctx context.Context, n Node, publish report) error {
 		return err
 	}
 	defer l.Close()
+	// Use the bound port even when the kernel selected it.
+	n.Bind = Port(l.Addr().(*net.TCPAddr).Port)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go acceptTCP(ctx, l, n, cancel)

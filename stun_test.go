@@ -55,11 +55,9 @@ func TestMappingAndForwarding(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			n := Node{Mode: mode}
 			if mode == "tcp" {
-				stun, echo, free := tcpListener(t), tcpListener(t), tcpListener(t)
+				stun, echo := tcpListener(t), tcpListener(t)
 				n.STUN = stun.Addr().String()
 				n.Target = Port(echo.Addr().(*net.TCPAddr).Port)
-				n.Bind = Port(free.Addr().(*net.TCPAddr).Port)
-				free.Close()
 				go func() {
 					c, e := stun.Accept()
 					if e != nil {
@@ -82,11 +80,9 @@ func TestMappingAndForwarding(t *testing.T) {
 					io.Copy(c, c)
 				}()
 			} else {
-				stun, echo, free := udpListener(t), udpListener(t), udpListener(t)
+				stun, echo := udpListener(t), udpListener(t)
 				n.STUN = stun.LocalAddr().String()
 				n.Target = Port(echo.LocalAddr().(*net.UDPAddr).Port)
-				n.Bind = Port(free.LocalAddr().(*net.UDPAddr).Port)
-				free.Close()
 				go func() {
 					b := make([]byte, 20)
 					if _, addr, e := stun.ReadFromUDP(b); e == nil {
@@ -109,15 +105,17 @@ func TestMappingAndForwarding(t *testing.T) {
 			reports := make(chan mapping, 2)
 			done := make(chan struct{})
 			go func() { defer close(done); traverse(ctx, n, func(m mapping) { reports <- m }) }()
+			var mappedPort Port
 			select {
 			case m := <-reports:
-				if m.Port != n.Bind || m.IP != "203.0.113.1" {
+				mappedPort = m.Port
+				if m.Port == 0 || m.IP != "203.0.113.1" {
 					t.Fatal(m)
 				}
 			case <-time.After(5 * time.Second):
 				t.Fatal("timeout")
 			}
-			c, e := net.DialTimeout(mode+"4", "127.0.0.1:"+strconv.Itoa(int(n.Bind)), time.Second)
+			c, e := net.DialTimeout(mode+"4", "127.0.0.1:"+strconv.Itoa(int(mappedPort)), time.Second)
 			if e != nil {
 				t.Fatal(e)
 			}
