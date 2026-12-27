@@ -3,6 +3,7 @@
 set -eu
 [ "$(readlink /proc/self/ns/net)" != "$(readlink /proc/1/ns/net)" ] || exit 1
 nas_test=$PWD/deploy/test-nas.py
+packet_test=$PWD/deploy/test-redirect.py
 work=$(mktemp -d)
 pid=
 blocker=
@@ -81,39 +82,16 @@ ip addr add 10.19.0.1/24 dev testwan
 ip link set testwan up
 nsenter -t "$peer" -n ip addr add 10.19.0.2/24 dev sender
 nsenter -t "$peer" -n ip link set sender up
-python3 - "$peer" "$bin" <<'PYTEST'
-import sys, subprocess, socket, json
-peer, binary = sys.argv[1:]
+python3 - "$peer" "$bin" "$packet_test" <<'PYTEST'
+import sys, subprocess, json
+peer, binary, packet_test = sys.argv[1:]
 config = json.load(open('config.json'))
-for mode, kind, source, target in [('tcp', socket.SOCK_STREAM, 10000, 8000), ('udp', socket.SOCK_DGRAM, 10001, 8001)]:
+for mode, source, target in [('tcp', 10000, 8000), ('udp', 10001, 8001)]:
     config['nodes'] = [dict(id=mode,mode=mode,bind=source,target=target,stun='192.168.50.254:3478',password='test',direct=True)]
     with open('config.json', 'w') as f:
         json.dump(config,f)
     rules = subprocess.check_output([binary,'-config','config.json','redirect',mode,'--nft','testwan'])
     subprocess.run(['nft','-f','-'],input=rules,check=True)
-    with socket.socket(type=kind) as server:
-        server.settimeout(5)
-        server.bind(('10.19.0.1',target))
-        if mode=='tcp':
-            server.listen()
-        with subprocess.Popen(['nsenter','-t',peer,'-n','python3','-c',f"""
-import socket
-with socket.socket(type={int(kind)}) as s:
-    s.settimeout(4)
-    s.connect(('10.19.0.1',{source}))
-    s.sendall(b'hello')
-    assert s.recv(16)==b'ok'
-"""]) as client:
-            if mode=='tcp':
-                conn,remote=server.accept()
-                with conn:
-                    assert conn.recv(16)==b'hello'
-                    conn.sendall(b'ok')
-            else:
-                msg,remote=server.recvfrom(16)
-                assert msg==b'hello'
-                server.sendto(b'ok',remote)
-            assert remote[0]=='10.19.0.2'
-            assert client.wait(timeout=5)==0
+    subprocess.run([sys.executable,packet_test,peer,mode,str(source),str(target)],check=True)
     print(f'Kernel {mode} {source}->{target} passed with daemon stopped and original peer preserved')
 PYTEST

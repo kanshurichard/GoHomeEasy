@@ -3,6 +3,7 @@
 set -eu
 [ "$$" = 1 ] || exit 1
 mount --make-rprivate /
+mount -t proc proc /proc
 root=$(mktemp -d)
 trap 'kill ${watch:-} ${app:-} 2>/dev/null || :; umount "$root/proc" 2>/dev/null && rm -rf "$root"' EXIT
 tar -xf "$1" -C "$root"
@@ -11,8 +12,15 @@ mount -t proc proc "$root/proc"
 touch "$root/dev/null"
 tar -xzf dist/gohomeeasy-linux-amd64.tar.gz --strip-components=1 -C "$root/usr/bin" gohomeeasy-linux-amd64/gohomeeasy
 ip link set lo up
-ip link add testwan type dummy
-ip address add 192.168.88.1/24 dev testwan
+unshare -n sleep 300 &
+peer=$!
+sleep 1
+test "$(readlink /proc/$peer/ns/net)" != "$(readlink /proc/self/ns/net)"
+ip link add testwan type veth peer name sender
+ip link set sender netns "$peer"
+ip address add 10.19.0.1/24 dev testwan
+nsenter -t "$peer" -n ip addr add 10.19.0.2/24 dev sender
+nsenter -t "$peer" -n ip link set sender up
 ip link set testwan up
 ow() { chroot "$root" /bin/sh -c 'PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH; exec "$@"' sh "$@"; }
 ghe() { ow gohomeeasy "$@"; }
@@ -66,6 +74,7 @@ put() {
 await_rule 'tcp dport 14000 .*redirect to :?8400'
 put home tcp 10000 8000
 await_rule 'tcp dport 10000 .*redirect to :?8000'
+python3 deploy/test-redirect.py "$peer" tcp 10000 8000
 ghe redirect home --remove
 for i in $(seq 1 12); do cmp -s "$root/etc/config/firewall" "$root/tmp/baseline" && break; sleep 1; done
 cmp "$root/etc/config/firewall" "$root/tmp/baseline"
@@ -73,6 +82,7 @@ ghe redirect home --apply
 await_rule 'tcp dport 10000 .*redirect to :?8000'
 put home udp 10001 8001
 await_rule 'udp dport 10001 .*redirect to :?8001'
+python3 deploy/test-redirect.py "$peer" udp 10001 8001
 if ow nft list chain inet fw4 dstnat_wan | grep -q 'dport 10000 '; then exit 1; fi
 put duplicate tcp 14000 8401
 sleep 5
@@ -107,6 +117,7 @@ ow sh /tmp/uninstall.sh --uninstall
 test ! -e "$root/usr/bin/gohomeeasy"
 test ! -e "$root/etc/init.d/gohomeeasy"
 test -f "$root/etc/gohomeeasy/config.json"
+kill "$peer"
 cmp "$root/etc/config/firewall" "$root/tmp/baseline"
 if ow nft list chain inet fw4 dstnat_wan | grep -q 'dport 10002 '; then exit 1; fi
 await_rule 'tcp dport 14000 .*redirect to :?8400'
