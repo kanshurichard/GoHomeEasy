@@ -9,13 +9,13 @@
 **GitHub**
 
 ```sh
-(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 57781bf38b985a63125bbe141627a145afe55c2fb1133395bf6e5b66eabe43ce\ \ $f | sha256sum -c - && sh $f)
+(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 0c812e015b59331eaf45c9b76b0a340182fc8adbae5d23fce4a59c082efaa6c9\ \ $f | sha256sum -c - && sh $f)
 ```
 
 **国内镜像**
 
 ```sh
-(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 57781bf38b985a63125bbe141627a145afe55c2fb1133395bf6e5b66eabe43ce\ \ $f | sha256sum -c - && sh $f --cn)
+(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 0c812e015b59331eaf45c9b76b0a340182fc8adbae5d23fce4a59c082efaa6c9\ \ $f | sha256sum -c - && sh $f --cn)
 ```
 
 ## Mac · 终端
@@ -23,13 +23,13 @@
 **GitHub**
 
 ```sh
-printf "路由器 IP > "; read -r hostIP && ssh -t "root@$hostIP" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 57781bf38b985a63125bbe141627a145afe55c2fb1133395bf6e5b66eabe43ce\ \ $f | sha256sum -c - && sh $f)'
+printf "路由器 IP > "; read -r hostIP && ssh -t "root@$hostIP" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 0c812e015b59331eaf45c9b76b0a340182fc8adbae5d23fce4a59c082efaa6c9\ \ $f | sha256sum -c - && sh $f)'
 ```
 
 **国内镜像**
 
 ```sh
-printf "路由器 IP > "; read -r hostIP && ssh -t "root@$hostIP" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 57781bf38b985a63125bbe141627a145afe55c2fb1133395bf6e5b66eabe43ce\ \ $f | sha256sum -c - && sh $f --cn)'
+printf "路由器 IP > "; read -r hostIP && ssh -t "root@$hostIP" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 0c812e015b59331eaf45c9b76b0a340182fc8adbae5d23fce4a59c082efaa6c9\ \ $f | sha256sum -c - && sh $f --cn)'
 ```
 
 ## Windows · PowerShell
@@ -37,13 +37,13 @@ printf "路由器 IP > "; read -r hostIP && ssh -t "root@$hostIP" '(cd /tmp && f
 **GitHub**
 
 ```powershell
-ssh -t ("root@" + (Read-Host "路由器 IP")) '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 57781bf38b985a63125bbe141627a145afe55c2fb1133395bf6e5b66eabe43ce\ \ $f | sha256sum -c - && sh $f)'
+ssh -t ("root@" + (Read-Host "路由器 IP")) '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 0c812e015b59331eaf45c9b76b0a340182fc8adbae5d23fce4a59c082efaa6c9\ \ $f | sha256sum -c - && sh $f)'
 ```
 
 **国内镜像**
 
 ```powershell
-ssh -t ("root@" + (Read-Host "路由器 IP")) '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 57781bf38b985a63125bbe141627a145afe55c2fb1133395bf6e5b66eabe43ce\ \ $f | sha256sum -c - && sh $f --cn)'
+ssh -t ("root@" + (Read-Host "路由器 IP")) '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 0c812e015b59331eaf45c9b76b0a340182fc8adbae5d23fce4a59c082efaa6c9\ \ $f | sha256sum -c - && sh $f --cn)'
 ```
 
 安装完成后会进入首次配置向导。以后在路由器运行 gohomeeasy 打开菜单，gohomeeasy wizard 继续向导。
@@ -53,4 +53,4 @@ GitHub 脚本地址　https://github.com/kanshurichard/GoHomeEasy/releases/downl
 
 国内镜像脚本地址　https://ghproxy.net/https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh
 
-当前安装脚本 SHA-256　57781bf38b985a63125bbe141627a145afe55c2fb1133395bf6e5b66eabe43ce
+当前安装脚本 SHA-256　0c812e015b59331eaf45c9b76b0a340182fc8adbae5d23fce4a59c082efaa6c9

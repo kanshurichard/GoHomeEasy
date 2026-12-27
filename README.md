@@ -12,7 +12,7 @@ The default **Shadowsocks (SS) connection uses TCP over IPv4**. It avoids UDP-sp
 
 The router makes an outbound connection to establish an external address and port, a technique called hole punching. If either changes, GoHomeEasy updates the subscription. Refresh it on your phone to find the new address.
 
-**Try NAT1, NAT2 or NAT3 first.** These are common on home networks. The project author has successfully used Lucky with all three. Keep Lucky if it already works, or try the built-in option. The practical test is to turn off Wi-Fi and open your home NAS from your phone.
+**If your home network uses NAT1, NAT2 or NAT3, try a direct connection.** All three are common on home networks, and the project author has successfully tested hole punching with each one. Unsure which type you have? Follow the setup steps below, then turn off Wi-Fi on your phone and try connecting to your home NAS.
 
 **NAT4** can assign a different external port for each destination. Your phone cannot reuse a single mapping on that path. Check for local firewall port rewriting, pin a single WAN and repeat the test with **6 → 2**. The diagnostic tests UDP, so verify TCP separately.
 
