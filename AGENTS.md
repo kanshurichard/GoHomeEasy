@@ -12,7 +12,7 @@
 
 ## 2. 只读检查与备份
 
-在管理电脑上设置目标。以下 shell 示例都假设当前目录为完整的 Linux 安装包目录。只有源码时从仓库执行 `sh deploy/release.sh`，然后进入 `dist/v2.0.0-beta.3`。本地构建需要 Go 1.23+、Node 24 和常规 Unix 工具。
+在管理电脑上设置目标。以下 shell 示例都假设当前目录为完整的 Linux 安装包目录。只有源码时从仓库执行 `sh deploy/release.sh`，然后进入 `dist/v2.0.0-beta.4`。本地构建需要 Go 1.23+、Node 24 和常规 Unix 工具。
 
 ```sh
 target=root@192.168.1.1
@@ -61,7 +61,9 @@ ssh "$target" 'gohomeeasy put' <<'JSON'
 JSON
 ```
 
-**A 的 NAS 变体**　先确认用户选择的转发方式。经同意后在 A 的节点 JSON 中加入 `"forward":"upnp"` 或 `"forward":"manual"`，省略字段沿用主路由器模式。只用于 tcp 或 udp。不要通过脚本开启路由器 UPnP。读取 `gohomeeasy status` 的 lan_ip 并与目标地址核对，手动模式请用户在家庭路由器转发同协议的 WAN bind 到 NAS 的同一 bind（例如 TCP 18001 → 192.168.50.20:18001），不要映射 target。自动模式验证 UPnP 已确认，失败时告知用户原因，再由用户选择是否改为手动。两种模式都以手机外网测试为准。撤销时提醒清理手动规则。
+**A 的主路由器设置**　`bind` 为独立的 STUN 源端口，`target` 为已认证的代理端口，禁止使用 GoHomeEasy 或任何额外的软件中继转发。通过路由器防火墙将 WAN bind 直接重定向到本机 target。OpenWrt 用 `gohomeeasy redirect home1` 预览。只有用户明确授权修改防火墙、已核对端口和 wan 区域后才使用 `--apply`，需要撤销时用 `--remove`。其他 Linux 使用 `--nft WAN网卡` 生成原生规则。升级旧节点先核对防火墙和监听范围，编辑确认后再保存。删除节点或卸载时检查残留规则。
+
+**A 的 NAS 变体**　先确认用户选择的转发方式。经同意后在 A 的节点 JSON 中加入 `"forward":"upnp"` 或 `"forward":"manual"`，省略字段沿用主路由器模式。只用于 tcp 或 udp。不要通过脚本开启路由器 UPnP。读取 `gohomeeasy status` 的 lan_ip 并与目标地址核对，手动模式请用户在家庭路由器转发同协议的 WAN bind 到 NAS 的代理 target（例如 TCP 18001 → 192.168.50.20:28001），更新旧的同端口规则。自动模式验证 UPnP 已确认，失败时告知用户原因，再由用户选择是否改为手动。两种模式都以手机外网测试为准。撤销时提醒清理手动规则。
 
 **B　已有 Lucky，没有代理**
 
@@ -81,7 +83,7 @@ ssh "$target" 'gohomeeasy put' <<'JSON'
 JSON
 ```
 
-把示例域名替换成真实公网 IP 或域名。B/C 的托管代理监听所有 IPv4 接口，确认入站规则限制与用户意图一致。A 仅让转发端口监听外部，家中代理在本机回环端口。不要开放管理接口，不要直接转发 SSH、NAS 或 LuCI。
+把示例域名替换成真实公网 IP 或域名。托管代理监听所有 IPv4 接口，确认入站规则限制与用户意图一致。不要开放管理接口，不要直接转发 SSH、NAS 或 LuCI。
 
 ## 4. 云端（可选）
 
@@ -101,4 +103,4 @@ JSON
 
 ## 开发与发布
 
-源码检查用 `go vet ./...`、`go test -race ./...`、`node cloud/build.mjs --check`、`node --test cloud/test.mjs`。修改 cloud 脚本后用 `node cloud/build.mjs` 生成四个入口。离线包和联网引导脚本由 `sh deploy/release.sh` 生成。执行 `sh deploy/test-install.sh dist/v2.0.0-beta.3` 用模拟 SSH 和下载器验证选包和损坏拒绝。不要将未发布的下载地址当作可用链接。只有明确授权后才可使用发布参数，详见 [发布说明](docs/RELEASE.md)。
+源码检查用 `go vet ./...`、`go test -race ./...`、`node cloud/build.mjs --check`、`node --test cloud/test.mjs`。修改 cloud 脚本后用 `node cloud/build.mjs` 生成四个入口。离线包和联网引导脚本由 `sh deploy/release.sh` 生成。执行 `sh deploy/test-install.sh dist/v2.0.0-beta.4` 用模拟 SSH 和下载器验证选包和损坏拒绝。不要将未发布的下载地址当作可用链接。只有明确授权后才可使用发布参数，详见 [发布说明](docs/RELEASE.md)。

@@ -50,6 +50,7 @@ download_file() {
 }
 
 remove_service() {
+    echo "请先移除路由器上的手动转发和持久规则，卸载不会自动删除它们。OpenWrt 可用 gohomeeasy redirect 节点ID --remove 撤销生成的规则。"
     echo "将停止服务并删除 GoHomeEasy 程序，保留 /etc/gohomeeasy 下的配置、密钥和核心。"
     printf "输入 REMOVE 确认卸载，其他输入取消 › "
     read -r answer </dev/tty || exit 1
@@ -92,6 +93,7 @@ install_main() {
     if [ "$remove" = 1 ]; then remove_service; return; fi
     printf '\nGoHomeEasy %s · %s\n' "$release" "$arch"
     if [ "$menu" = 1 ] && [ -f /etc/gohomeeasy/config.json ] && ( : </dev/tty ) 2>/dev/null; then
+        echo '旧版内置 STUN 节点升级后会暂停。请核对防火墙，改为打洞端口直接转到代理端口，再编辑并保存节点。'
         printf '检测到已有配置。\n  1  升级或修复（保留配置）\n  2  打开管理菜单\n  3  卸载\n  0  退出\n请选择 › '
         read -r action </dev/tty
         case "$action" in

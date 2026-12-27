@@ -134,9 +134,9 @@ func (a *App) status() map[string]any {
 			s = "等待 sing-box 就绪"
 		}
 		if n.pendingDirect() {
-			s = "旧版转发已停用，请编辑并重新保存节点，核对代理监听和路由器规则"
+			s = "旧版转发已停用，请核对代理监听和路由器规则后编辑并保存节点"
 		}
-		if hint := n.forwardHint(ip); hint != "" {
+		if hint := n.forwardHint(ip); !n.pendingDirect() && hint != "" {
 			s += " · " + hint
 		}
 		states[n.ID] = s

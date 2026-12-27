@@ -342,6 +342,9 @@ func (m *menu) nodes() error {
 		}
 	case 3:
 		if n := m.pickNode(false); n.ID != "" && m.confirm("删除「"+n.Name+"」并从订阅中移除？") {
+			if n.Bind != 0 && n.Forward != "upnp" {
+				m.say("请同时清理手动转发规则。OpenWrt 生成的规则用 gohomeeasy redirect %s --remove 撤销。", n.ID)
+			}
 			return m.change("DELETE", "node/"+n.ID, nil)
 		}
 	}

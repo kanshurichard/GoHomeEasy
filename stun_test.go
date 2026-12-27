@@ -70,7 +70,6 @@ func TestSTUNOnly(t *testing.T) {
 					c.Write(success(b, c.RemoteAddr().(*net.TCPAddr).Port))
 					io.Copy(io.Discard, c)
 				}()
-
 			} else {
 				stun := udpListener(t)
 				n.STUN = stun.LocalAddr().String()
@@ -80,7 +79,6 @@ func TestSTUNOnly(t *testing.T) {
 						stun.WriteToUDP(success(b, addr.Port), addr)
 					}
 				}()
-
 			}
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()

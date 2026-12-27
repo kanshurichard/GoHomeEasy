@@ -29,6 +29,8 @@ Show me how to connect and test from my phone. Keep passwords, keys and subscrip
 > - **Router** — You need root SSH access to the router, typically running OpenWrt.
 > - **NAS or home Linux server** — You need SSH and root or sudo privileges on that machine. No router SSH access is required. Your router must allow UPnP from that device or let you add a forwarding rule in its web interface.
 
+> **Upgrading from a previous beta** — Existing built-in STUN nodes pause until you review firewall access and save each node again. This avoids silently exposing loopback-only proxies. Change old same-port NAS rules to forward the external STUN port to the internal proxy port. Lucky and static nodes are unaffected.
+
 ### Install it yourself
 
 Connect to your home network and choose one always-on device. The installer supports Linux with systemd and system user management tools, or OpenWrt with procd. On a restricted NAS, consider a bridged Linux VM with its own LAN IP.
@@ -97,6 +99,20 @@ Start with GitHub. If unavailable, try the third-party mirror. Both paths verify
 
 You can also continue in the CLI wizard. If neither source is reachable, use the offline instructions below.
 
+### If SS already uses port 8000
+
+Keep SS on 8000 and choose a separate free STUN port, such as 10000. GoHomeEasy handles STUN, keepalives and endpoint updates. The router or Linux kernel delivers TCP and UDP traffic directly to the proxy.
+
+| Installation | Router rule |
+| --- | --- |
+| SS on the main router | TCP 10000 → local port 8000 |
+| SS on the NAS | TCP 10000 → NAS IP on port 8000 |
+| Default managed SS | TCP 18001 → installation host on port 28001 |
+
+On OpenWrt, choose the main router in the CLI wizard and confirm the redirect after reviewing it. After web setup, preview with `gohomeeasy redirect home1` in the router SSH session. Check the node ID, WAN zone and ports, then use `gohomeeasy redirect home1 --apply`. Reuse existing rules where possible. Remove a generated rule with `gohomeeasy redirect home1 --remove` before changing ports or retiring the node. Other Linux routers can generate nftables rules using `gohomeeasy redirect home1 --nft eth0` with the actual WAN interface.
+
+Use an authenticated proxy that accepts redirected connections. A loopback-only listener cannot receive them. Managed sing-box listens on all IPv4 interfaces. Restrict inbound traffic to the intended forwarding path and block direct WAN access to the original proxy port.
+
 ### Forward a port to your NAS
 
 Reserve a stable LAN IP for the NAS in the router’s DHCP settings. In the CLI or web wizard, choose built-in TCP traversal and managed SS. Under **GoHomeEasy 装在哪里？** choose one option.
@@ -106,9 +122,9 @@ Reserve a stable LAN IP for the NAS in the router’s DHCP settings. In the CLI 
 
 | Protocol | WAN port | NAS LAN IP | LAN port |
 | --- | --- | --- | --- |
-| TCP | 18001 | 192.168.50.20 | 18001 |
+| TCP | 18001 | 192.168.50.20 | 28001 |
 
-Allow that port on the NAS firewall. Use a different port for each node and UDP only for UDP nodes. Never forward the local proxy target (28001 by default), SSH, admin panels or file sharing. Keep DMZ off. Remove obsolete manual rules yourself.
+Allow forwarded traffic to the proxy port (TCP 28001 here) on the NAS firewall. Use a different external port for each node and UDP only for UDP nodes. Never forward SSH, admin panels or file sharing. Keep DMZ off. Remove obsolete manual rules yourself.
 
 The NAS reports the actual external endpoint learned from STUN. Its public port can differ from 18001. Keep the router rule as shown. A STUN result cannot verify a manual rule. Turn off phone Wi-Fi, refresh the subscription and try the NAS at its LAN address. If it fails, check for another router upstream and review NAT4 below.
 

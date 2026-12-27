@@ -35,7 +35,7 @@ Choose the built-in server in the node form. SS with a blank password generates 
 {"id":"home","managed":true,"type":"ss","mode":"tcp","bind":18001,"target":28001,"stun":"stun.nextcloud.com:3478"}
 ```
 
-The first managed node triggers installation. TCP and UDP traversal modes use loopback for the managed inbound. Static and Lucky modes listen on all IPv4 interfaces on target, so review firewall rules. Managed Trojan, Hysteria2, VLESS and TLS-enabled VMess need a certificate chain and private key named after the node ID in the config directory, e.g. home.crt and home.key. Protect keys (0600) and grant the service user read access. Configure sni to match the certificate. Proxy credentials grant network access including the home LAN.
+The first managed node triggers installation. Confirmed TCP and UDP nodes use an authenticated inbound on all IPv4 interfaces. Block direct WAN access to the original proxy port. Static and Lucky modes listen on all IPv4 interfaces on target, so review firewall rules. Managed Trojan, Hysteria2, VLESS and TLS-enabled VMess need a certificate chain and private key named after the node ID in the config directory, e.g. home.crt and home.key. Protect keys (0600) and grant the service user read access. Configure sni to match the certificate. Proxy credentials grant network access including the home LAN.
 
 Use `gohomeeasy box github` or `gohomeeasy box cn` with optional trailing `manual` to disable periodic updates. Use `gohomeeasy box update` to check and reload. By default, the service starts with its verified cache, checks [official stable releases](https://github.com/SagerNet/sing-box/releases/latest) at startup and every 24 hours, and verifies the [GitHub asset SHA-256](https://docs.github.com/en/rest/releases/assets) independently of the selected mirror. When the API is unavailable it uses the bundled v1.14.11 manifest without downgrading and reports that freshness is unknown. Streaming extraction avoids saving the archive. The old core stays available until the replacement starts successfully. Check [upstream license and source](https://github.com/SagerNet/sing-box).
 
@@ -54,7 +54,14 @@ The test covers IPv4 UDP on the current path. It follows [RFC 5780 section 4](ht
 - NAT4 means destination-dependent mapping. This UDP path cannot use a single STUN mapping for inbound access. Confirm on a single WAN and check router SNAT, port randomization and upstream NAT. Where readable, the tool checks matching /proc/net/nf_conntrack entries for local source rewriting and flags suspected false NAT4. It never changes firewall rules.
 - Timeouts, missing alternate endpoints and changing public IPs are inconclusive. Filtering timeouts with successful direct checks may indicate NAT3 or a local firewall. Tests do not determine TCP behavior or globally disable nodes on other paths.
 
-For built-in STUN select tcp or udp, a server supporting that transport, a unique external listening port and an authenticated local proxy port. The relay listens on all IPv4 interfaces and forwards to 127.0.0.1. Only allow the necessary traffic in your firewall. Never point it at administrative services or a proxy that trusts localhost without authentication. Bindings refresh every 20 seconds. No TURN relay is included. A mapping alone does not prove inbound connectivity.
+For built-in STUN, use an unused source port (`bind`) and a distinct authenticated proxy port (`target`). The STUN client keeps the mapping alive every 20 seconds. Only the gateway or Linux kernel forwards payloads. A loopback-only proxy cannot accept redirected traffic. Review interface and firewall access before saving. Old STUN nodes are paused until you save them again or submit the full node with `put`. Saving records `direct:true`.
+
+### Main router redirects
+
+For SS on 8000, set `bind=10000` and `target=8000`. Configure the WAN redirect to that local proxy. Keep normal STUN replies working.
+
+- OpenWrt users can preview `gohomeeasy redirect home1` with the actual node ID. Confirm the source zone is `wan`, check for conflicting rules, and run `gohomeeasy redirect home1 --apply` as root to persist and reload. Use `--remove` to remove the generated rule before changing ports or uninstalling.
+- On Linux, `gohomeeasy redirect home1 --nft eth0` emits a dedicated IPv4 nftables table. Substitute your WAN interface. Save and inspect the output, validate with `nft -c -f FILE` and load with `nft -f FILE`. Use your distribution’s persistence mechanism and allow redirected traffic in INPUT. Remove only the dedicated table with `nft delete table ip TABLE`. Stopping the service does not remove system rules.
 
 ### NAS and other LAN hosts
 
@@ -67,7 +74,7 @@ JSON
 gohomeeasy status
 ```
 
-- With `manual`, first forward the same protocol and port (TCP 18001 to NAS TCP 18001 here). Use `bind`, never `target`. The app cannot create, verify or remove manual rules.
+- With `manual`, forward WAN `bind` directly to NAS `target` using the same protocol (TCP 18001 to NAS TCP 28001 here). Replace old same-port rules. The app cannot create, verify or remove manual rules.
 - With `upnp`, discovery is limited to the local private IPv4 default gateway on Linux. Only that gateway’s IGD advertisements and HTTP control URLs are accepted. The service requests a 600-second lease and renews at most 120 seconds apart. Conflicts, permanent-only mappings or unverified rules keep the node out of the subscription. Normal shutdown attempts to remove owned entries. After a power failure, allow the lease to expire.
 - Confirm the suggested `lan_ip` from status on multi-interface or VPN hosts. A bridged VM should have its own LAN address. Port forwarding on one router cannot remove upstream NAT4. Use only one reporting device per cloud endpoint. Remove stale manual rules when retiring nodes and leave DMZ disabled.
 
@@ -94,7 +101,7 @@ Use mode static with ip and port for fixed addresses or DDNS. Use mode lucky to 
 
 | Type | Configuration |
 | --- | --- |
-| ss | password, method defaults to chacha20-ietf-poly1305. One built-in relay maps one transport |
+| ss | password, method defaults to chacha20-ietf-poly1305. One STUN node uses one transport |
 | trojan | password, TCP with TLS |
 | vless, vmess | uuid, TCP, set tls to true for TLS (recommended), VMess alterId 0 |
 | hysteria2 | password, QUIC over UDP |
