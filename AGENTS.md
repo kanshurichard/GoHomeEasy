@@ -12,7 +12,7 @@
 
 ## 2. 只读检查与备份
 
-在管理电脑上设置目标。以下 shell 示例都假设当前目录为完整的 Linux 安装包目录。只有源码时从仓库执行 `sh deploy/release.sh`，然后进入 `dist/v2.0.0-beta.4`。本地构建需要 Go 1.23+、Node 24 和常规 Unix 工具。
+在管理电脑上设置目标。以下 shell 示例都假设当前目录为完整的 Linux 安装包目录。只有源码时从仓库执行 `sh deploy/release.sh`，然后进入 `dist/v2.0.0-beta.5`。本地构建需要 Go 1.23+、Node 24 和常规 Unix 工具。
 
 ```sh
 target=root@192.168.1.1
@@ -22,7 +22,7 @@ if command -v gohomeeasy >/dev/null; then gohomeeasy version; gohomeeasy status;
 sh install-router.sh "$target" --verify
 ```
 
-检查可用空间、系统时间和服务管理器。首次安装含托管核心建议约 100 MiB 可用，后续核心更新另需约 85 MiB 可用。小闪存可复用已有服务或用户认可的系统版核心。OpenWrt 缺少创建账号的工具时安装器会提示以 root 运行，可预建独立 gohomeeasy 用户。检查 8787、8788、目标代理和转发端口是否冲突。不要杀掉其他进程或改写用户网络。服务已运行且版本一致时跳过安装。
+检查可用空间、系统时间和服务管理器。首次安装含托管核心建议约 100 MiB 可用，后续核心更新另需约 85 MiB 可用。小闪存可复用已有服务或用户认可的系统版核心。安装器需要独立的非 root 账号 gohomeeasy，无法自动创建时请先建立同名无登录账号。检查 8787、8788、目标代理和转发端口是否冲突。不要杀掉其他进程或改写用户网络。服务已运行且版本一致时跳过安装。
 
 更新现有安装前，在目标机创建私有备份。不要输出配置内容。更新规模较大时使用额外持久存储。示例仅备份现有主配置与程序，保留其他文件。
 
@@ -61,7 +61,7 @@ ssh "$target" 'gohomeeasy put' <<'JSON'
 JSON
 ```
 
-**A 的主路由器设置**　`bind` 为独立的 STUN 源端口，`target` 为已认证的代理端口，禁止使用 GoHomeEasy 或任何额外的软件中继转发。通过路由器防火墙将 WAN bind 直接重定向到本机 target。OpenWrt 用 `gohomeeasy redirect home1` 预览。只有用户明确授权修改防火墙、已核对端口和 wan 区域后才使用 `--apply`，需要撤销时用 `--remove`。其他 Linux 使用 `--nft WAN网卡` 生成原生规则。升级旧节点先核对防火墙和监听范围，编辑确认后再保存。删除节点或卸载时检查残留规则。
+**A 的主路由器设置**　`bind` 为独立的 STUN 源端口，`target` 为已认证的代理端口，禁止使用 GoHomeEasy 或任何额外的软件中继转发。通过路由器防火墙将 WAN bind 直接重定向到本机 target。对使用 wan 区域的 OpenWrt，在授权范围内可在上方节点 JSON 加入 `"forward":"openwrt"`，先核对端口和现有规则。用 `gohomeeasy status` 确认防火墙已同步。已有节点可用 `gohomeeasy redirect home1` 预览，追加 `--apply` 启用自动管理或 `--remove` 退回手动模式。修改、删除或脚本卸载会清理本机创建且内容未变的规则。遇到用户已有、改过或旧版未标记的规则应保留并告知用户。其他 Linux 使用 `--nft WAN网卡` 生成原生规则。升级旧节点先核对防火墙和监听范围，编辑确认后再保存。删除节点或卸载时检查残留规则。
 
 **A 的 NAS 变体**　先确认用户选择的转发方式。经同意后在 A 的节点 JSON 中加入 `"forward":"upnp"` 或 `"forward":"manual"`，省略字段沿用主路由器模式。只用于 tcp 或 udp。不要通过脚本开启路由器 UPnP。读取 `gohomeeasy status` 的 lan_ip 并与目标地址核对，手动模式请用户在家庭路由器转发同协议的 WAN bind 到 NAS 的代理 target（例如 TCP 18001 → 192.168.50.20:28001），更新旧的同端口规则。自动模式验证 UPnP 已确认，失败时告知用户原因，再由用户选择是否改为手动。两种模式都以手机外网测试为准。撤销时提醒清理手动规则。
 
@@ -103,4 +103,4 @@ JSON
 
 ## 开发与发布
 
-源码检查用 `go vet ./...`、`go test -race ./...`、`node cloud/build.mjs --check`、`node --test cloud/test.mjs`。修改 cloud 脚本后用 `node cloud/build.mjs` 生成四个入口。离线包和联网引导脚本由 `sh deploy/release.sh` 生成。执行 `sh deploy/test-install.sh dist/v2.0.0-beta.4` 用模拟 SSH 和下载器验证选包和损坏拒绝。不要将未发布的下载地址当作可用链接。只有明确授权后才可使用发布参数，详见 [发布说明](docs/RELEASE.md)。
+源码检查用 `go vet ./...`、`go test -race ./...`、`node cloud/build.mjs --check`、`node --test cloud/test.mjs`。修改 cloud 脚本后用 `node cloud/build.mjs` 生成四个入口。离线包和联网引导脚本由 `sh deploy/release.sh` 生成。执行 `sh deploy/test-install.sh dist/v2.0.0-beta.5` 用模拟 SSH 和下载器验证选包和损坏拒绝。不要将未发布的下载地址当作可用链接。只有明确授权后才可使用发布参数，详见 [发布说明](docs/RELEASE.md)。

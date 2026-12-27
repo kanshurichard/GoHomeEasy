@@ -3,10 +3,10 @@
 在完整源码仓库根目录运行以下命令。默认执行检查、生成 12 种架构的 Linux 安装包、测试选包和校验，不会推送代码或创建发布。
 
 ```sh
-sh deploy/release.sh v2.0.0-beta.4
+sh deploy/release.sh v2.0.0-beta.5
 ```
 
-文件位于 dist/v2.0.0-beta.4。脚本中的版本、目标文件名和 SHA-256 随本次构建生成，勿混用不同构建的脚本和压缩包。
+文件位于 dist/v2.0.0-beta.5。脚本中的版本、目标文件名和 SHA-256 随本次构建生成，勿混用不同构建的脚本和压缩包。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -22,7 +22,7 @@ sh deploy/release.sh v2.0.0-beta.4
 以下命令会向 kanshurichard/GoHomeEasy 推送当前提交的带注释标签，创建公开 GitHub 预发布版并上传安装资产。会公开标签关联的源代码和提交历史。它不会合并 main。请先检查仓库、提交历史、Git 和 gh 登录身份、版本是否未使用，确保只有准备发布的内容。必须从带 Git 历史的工作区执行。
 
 ```sh
-sh deploy/release.sh v2.0.0-beta.4 --publish
+sh deploy/release.sh v2.0.0-beta.5 --publish
 ```
 
 ## 让首页命令指向新版本

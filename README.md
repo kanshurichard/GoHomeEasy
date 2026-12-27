@@ -29,7 +29,7 @@ Show me how to connect and test from my phone. Keep passwords, keys and subscrip
 > - **Router** — You need root SSH access to the router, typically running OpenWrt.
 > - **NAS or home Linux server** — You need SSH and root or sudo privileges on that machine. No router SSH access is required. Your router must allow UPnP from that device or let you add a forwarding rule in its web interface.
 
-> **Upgrading from a previous beta** — Existing built-in STUN nodes pause until you review firewall access and save each node again. This avoids silently exposing loopback-only proxies. Change old same-port NAS rules to forward the external STUN port to the internal proxy port. Lucky and static nodes are unaffected.
+> **Upgrading from beta.3 or earlier** — Existing built-in STUN nodes pause until you review firewall access and save each node again. This avoids silently exposing loopback-only proxies. Change old same-port NAS rules to forward the external STUN port to the internal proxy port. Lucky and static nodes are unaffected.
 
 ### Install it yourself
 
@@ -109,7 +109,9 @@ Keep SS on 8000 and choose a separate free STUN port, such as 10000. GoHomeEasy 
 | SS on the NAS | TCP 10000 → NAS IP on port 8000 |
 | Default managed SS | TCP 18001 → installation host on port 28001 |
 
-On OpenWrt, choose the main router in the CLI wizard and confirm the redirect after reviewing it. After web setup, preview with `gohomeeasy redirect home1` in the router SSH session. Check the node ID, WAN zone and ports, then use `gohomeeasy redirect home1 --apply`. Reuse existing rules where possible. Remove a generated rule with `gohomeeasy redirect home1 --remove` before changing ports or retiring the node. Other Linux routers can generate nftables rules using `gohomeeasy redirect home1 --nft eth0` with the actual WAN interface.
+**On your main OpenWrt router**, open the web wizard and look for “OpenWrt 主路由器 · 自动管理防火墙” (automatic firewall management). Check both ports, save and wait for “防火墙已同步” before testing over mobile data. The CLI wizard offers the same option. This works with built-in TCP or UDP traversal on the standard `wan` zone.
+
+**Already have a redirect?** Choose the manual or existing rule option. Upgrades preserve existing node settings. Automatic mode retires the previous managed redirect when you change ports or protocol, switch to manual, delete a node or uninstall through the installer. User rules, edited entries and unmarked beta.4 rules stay in place. If there is a conflict, choose a free traversal port. Other Linux routers can use [native nftables rules](docs/REFERENCE_EN.md#main-router-redirects).
 
 Use an authenticated proxy that accepts redirected connections. A loopback-only listener cannot receive them. Managed sing-box listens on all IPv4 interfaces. Restrict inbound traffic to the intended forwarding path and block direct WAN access to the original proxy port.
 

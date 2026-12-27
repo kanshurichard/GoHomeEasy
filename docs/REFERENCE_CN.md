@@ -28,7 +28,7 @@ GHE_MANAGE_LAN=1 sh install.sh
 GHE_WELCOME=1 gohomeeasy menu
 ```
 
-脚本会安装并启动服务、启用开机启动，更新时保留配置。OpenWrt 使用 procd，其他常见发行版使用 systemd。脚本尝试创建低权限用户 gohomeeasy。精简 OpenWrt 缺少创建用户工具时会告警并以 root 运行，建议先创建专用账号再安装。没有服务管理器时可直接运行 `./gohomeeasy init` 和 `./gohomeeasy serve`，也可在子命令前加 `-config /私有目录/config.json`。
+脚本会安装并启动服务、启用开机启动，更新时保留配置。OpenWrt 使用 procd，其他常见发行版使用 systemd。安装器创建独立的低权限账号 gohomeeasy。若系统缺少创建账号的工具且无法使用 OpenWrt 内置函数，安装会中止，请先创建同名的无登录权限账号。没有服务管理器时可直接运行 `./gohomeeasy init` 和 `./gohomeeasy serve`，也可在子命令前加 `-config /私有目录/config.json`。
 
 <a id="lan"></a>
 ### 在家里打开管理页
@@ -89,13 +89,15 @@ CLI 也可以用下列 node.json 和 `gohomeeasy put < node.json` 启用托管�
 
 以已有 SS 监听 8000、打洞用 10000 为例，保存内置 TCP 节点，设 `bind=10000`、`target=8000`。当路由器与代理在同一台设备上，在 WAN 区域配置本机重定向，保留正常的 STUN 回包。不要额外起一个监听 10000 的转发进程。
 
-- **OpenWrt**　`gohomeeasy redirect home1` 预览 UCI 规则，替换为实际节点 ID。确认 WAN 区域名为 `wan`，检查已有规则和端口无冲突。以 root 执行 `gohomeeasy redirect home1 --apply` 写入持久规则并重新加载防火墙。已有待提交改动时先处理。旧规则使用 `gohomeeasy redirect home1 --remove` 删除，删除节点不会自动更改防火墙。选择其他区域时参考预览自行配置。
+- **OpenWrt 自动管理**　在网页或命令行选「OpenWrt 主路由器」的自动选项，也可在节点 JSON 中加入 `"forward":"openwrt"`。入口为 IPv4 的 `wan` 区域。安装脚本用 procd 启动独立的防火墙服务，网页进程以普通账号运行。只有对应规则同步后才允许上报节点。托管代理要先在目标端口启动。自备代理请自行核实监听地址、端口和认证。
+- **修改和撤销**　更换端口、切换协议、改回手动、删除节点或用安装脚本卸载时会清理本机创建且内容未变的规则。只停止进程会保留持久规则。命令行可运行 `gohomeeasy redirect home1` 预览，追加 `--apply` 启用自动管理，追加 `--remove` 切回手动。请将 home1 换为节点 ID，用 `gohomeeasy status` 核对。手动模式需自行提供有效转发。
+- **没有同步成功**　先在 OpenWrt 保存或撤销你自己待提交的更改，等待自动重试。旧版未标记、被编辑过或无法确认归属的规则都会保留，可能依然对外开放。请核对「网络 → 防火墙 → 端口转发」。同名规则冲突时可沿用手动模式。其他区域名请手动配置。不要删除或分享归属密钥 `/etc/gohomeeasy-fw.key`。如果卸载提示清理失败，请排除冲突后重新卸载。
 - **其他 Linux**　`gohomeeasy redirect home1 --nft eth0` 生成独立的 IPv4 nftables 表，替换为实际 WAN 接口。核对输出，保存到私有文件后以 root 用 `nft -c -f 文件名` 检查、`nft -f 文件名` 加载，并按发行版方式持久化。不会放开 INPUT，需要现有防火墙允许重定向后的流量。撤销时只用 `nft delete table ip 表名` 删除这条命令生成的专用表。
-- **旧版升级**　原内置穿透节点不再做软件转发。升级后检查监听范围和防火墙，编辑并保存节点或用完整节点 JSON 重新执行 `put`。保存时记录 `direct:true`，再启用打洞。单独创建的系统转发规则在停机、换端口和卸载时都需自行清理。
+- **从 beta.3 或更早版本升级**　原内置穿透节点不再做软件转发。升级后检查监听范围和防火墙，编辑并保存节点或用完整节点 JSON 重新执行 `put`。保存时记录 `direct:true`，再启用打洞。单独创建的系统转发规则在停机、换端口和卸载时都需自行清理。
 
 ### NAS 或内网 Linux 设备
 
-主路由器模式省略 `forward`。装在 NAS 时，用内置 STUN，将 `forward` 设为 `manual` 或 `upnp`，两个值都适用于 TCP 和 UDP。每个节点单独设置。以下是一个新的托管 SS 节点示例，执行前先确认 ID 未使用。
+已有主路由器规则时省略 `forward`。装在 NAS 时，用内置 STUN，将 `forward` 设为 `manual` 或 `upnp`，两个值都适用于 TCP 和 UDP。每个节点单独设置。以下是一个新的托管 SS 节点示例，执行前先确认 ID 未使用。
 
 ```sh
 gohomeeasy put <<'JSON'
@@ -177,3 +179,5 @@ node.json 示例，替换为实际代理参数。
 下载过程中只提取目标程序。完整下载通过官方 SHA-256 校验后才赋予执行权限。开始写入时还会检查磁盘可用空间，预留 8 MiB。升级期间会保留旧核心，待新核心启动并保存成功后移除。旧版升级到大小相近的新版，按上表估算需另有约 72～82 MiB 空间。GoHomeEasy 自身安装还要在临时目录放架构包及安装文件，建议临时目录有约 16 MiB 可用。以上均为文件大小，不能用来估算运行内存。
 
 小闪存可直接选择已有代理。若系统已安装可执行的 `/usr/bin/sing-box` 或 `/usr/local/bin/sing-box`，也可在核心来源选择「复用系统已安装的 sing-box」，或执行 `gohomeeasy box system`。这种方式使用独立进程和配置，更新由系统负责。已有服务占用的端口请避开。切换来源不会主动删除先前下载的缓存。
+
+[查看本版测试报告和已知限制](QA_CN.md)

@@ -19,7 +19,7 @@ https://github.com/kanshurichard/GoHomeEasy/blob/feature/router-backend/AGENTS.m
 > - **装在路由器上**　需要路由器的 SSH 和 root 权限，适合 OpenWrt。
 > - **装在 NAS 或家里的 Linux 小主机上**　只需要这台设备的 SSH 和 root 或 sudo 权限，**无需路由器 SSH**。路由器需已允许 UPnP，或你能登录它的管理网页设置端口转发。适合路由器无法装软件或空间不够的家庭。
 
-> **旧版升级提醒**　旧版内置 STUN 节点会暂停，避免自动扩大代理的监听范围。请在「节点管理」里逐个编辑，核对端口和防火墙后重新保存。NAS 原有的同端口手动规则要改为外部打洞端口 → 内部代理端口。Lucky 和固定地址节点无需迁移。
+> **从 beta.3 或更早版本升级**　旧版内置 STUN 节点会暂停，避免自动扩大代理的监听范围。请在「节点管理」里逐个编辑，核对端口和防火墙后重新保存。NAS 原有的同端口手动规则要改为外部打洞端口 → 内部代理端口。Lucky 和固定地址节点无需迁移。
 
 ### 自己安装
 
@@ -96,7 +96,9 @@ https://github.com/kanshurichard/GoHomeEasy/blob/feature/router-backend/AGENTS.m
 | NAS，已有 SS | TCP 10000 → NAS 地址的 8000 |
 | 使用默认托管 SS | TCP 18001 → 安装设备的 28001 |
 
-**装在 OpenWrt 主路由器上**，在命令行向导中选择「主路由器」，保存节点后核对并确认创建防火墙重定向。已用网页配置的用户可在路由器 SSH 里运行 `gohomeeasy redirect home1` 预览，核对节点 ID、端口和 WAN 区域后用 `gohomeeasy redirect home1 --apply` 应用。如果已有相同转发规则，直接沿用。更换端口或停用节点时，先用 `gohomeeasy redirect home1 --remove` 删除本工具创建的规则。其他 Linux 路由器可用 `gohomeeasy redirect home1 --nft eth0` 生成规则，把 eth0 换成 WAN 网卡名。
+**装在 OpenWrt 主路由器上**，打开网页向导，确认「GoHomeEasy 装在哪里？」选中「OpenWrt 主路由器 · 自动管理防火墙」。核对端口并保存，等节点显示「防火墙已同步」，就可以关掉手机 Wi-Fi 测试了。命令行向导也能完成相同设置。自动模式适用于使用标准 `wan` 区域的内置 TCP 或 UDP 打洞。
+
+**已经有转发规则？** 选「主路由器 · 手动或已有转发规则」。升级不会接管已有节点。自动模式下，换端口、改协议、切回手动、删除节点或用安装脚本卸载，都会清理本程序创建且未被改动的旧规则。你自己添加或改过的规则、beta.4 未标记的规则会保留。遇到冲突可换个空闲打洞端口。其他 Linux 路由器请看[内核转发说明](docs/REFERENCE_CN.md#主路由器的内核重定向)。
 
 代理需要启用认证并监听能接收入站连接的地址，只监听 `127.0.0.1` 无法接收这种转发。托管 sing-box 监听所有 IPv4 接口，请检查防火墙，只允许所需的转发流量，不要额外向公网直接开放代理原端口。
 

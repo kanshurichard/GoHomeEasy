@@ -19,7 +19,7 @@ GHE_MANAGE_LAN=1 sh install.sh
 GHE_WELCOME=1 gohomeeasy menu
 ```
 
-The installer enables and starts procd or systemd and preserves existing configuration. It tries to create a dedicated gohomeeasy account. Minimal OpenWrt systems without account tools fall back to root with a warning. Create a dedicated user before installation where possible. For other init systems run `./gohomeeasy init` once, then `./gohomeeasy serve`. Place `-config /private/path/config.json` before the command to override the default /etc/gohomeeasy/config.json (0600).
+The installer enables and starts procd or systemd and preserves existing configuration. The installer creates a dedicated unprivileged gohomeeasy account. If both system tools and OpenWrt account functions are unavailable, installation stops. Create the account without login access and rerun setup. For other init systems run `./gohomeeasy init` once, then `./gohomeeasy serve`. Place `-config /private/path/config.json` before the command to override the default /etc/gohomeeasy/config.json (0600).
 
 3. Open the router’s HTTPS address on the same home subnet, for example `https://192.168.1.1:8788`. Verify the self-signed certificate fingerprint against the installer output before signing in with the admin key. Keep the private key file next to the configuration secure.
 4. Use **8 → 1** to retrieve the address and key. If occupied, admin port 8788 falls back to even ports starting at 18788. Local subscriptions and Lucky stay on loopback, using 8787 or odd ports starting at 18787. Use the actual ports shown. Fresh unattended installations default to loopback. Use `gohomeeasy web auto`, `gohomeeasy web 192.168.1.1` with your actual LAN IP, or `gohomeeasy web off` and restart the service for changes to take effect.
@@ -54,18 +54,20 @@ The test covers IPv4 UDP on the current path. It follows [RFC 5780 section 4](ht
 - NAT4 means destination-dependent mapping. This UDP path cannot use a single STUN mapping for inbound access. Confirm on a single WAN and check router SNAT, port randomization and upstream NAT. Where readable, the tool checks matching /proc/net/nf_conntrack entries for local source rewriting and flags suspected false NAT4. It never changes firewall rules.
 - Timeouts, missing alternate endpoints and changing public IPs are inconclusive. Filtering timeouts with successful direct checks may indicate NAT3 or a local firewall. Tests do not determine TCP behavior or globally disable nodes on other paths.
 
-For built-in STUN, use an unused source port (`bind`) and a distinct authenticated proxy port (`target`). The STUN client keeps the mapping alive every 20 seconds. Only the gateway or Linux kernel forwards payloads. A loopback-only proxy cannot accept redirected traffic. Review interface and firewall access before saving. Old STUN nodes are paused until you save them again or submit the full node with `put`. Saving records `direct:true`.
+For built-in STUN, use an unused source port (`bind`) and a distinct authenticated proxy port (`target`). The STUN client keeps the mapping alive every 20 seconds. Only the gateway or Linux kernel forwards payloads. A loopback-only proxy cannot accept redirected traffic. Review interface and firewall access before saving. STUN nodes from beta.3 and earlier are paused until you save them again or submit the full node with `put`. Saving records `direct:true`.
 
 ### Main router redirects
 
 For SS on 8000, set `bind=10000` and `target=8000`. Configure the WAN redirect to that local proxy. Keep normal STUN replies working.
 
-- OpenWrt users can preview `gohomeeasy redirect home1` with the actual node ID. Confirm the source zone is `wan`, check for conflicting rules, and run `gohomeeasy redirect home1 --apply` as root to persist and reload. Use `--remove` to remove the generated rule before changing ports or uninstalling.
+- **Automatic OpenWrt redirects** are available in both wizards or via `"forward":"openwrt"`. A separate procd service manages redirects for the IPv4 `wan` zone. The web process runs unprivileged. Publication waits for synchronization. Managed proxies must listen first. For external proxies, verify the listening address, port and authentication yourself.
+- **Changes and removal** retire unchanged rules created by this installation when editing ports, changing protocol, switching to manual, deleting a node or uninstalling through the installer. Stopping the service leaves persistent rules in place. Preview with `gohomeeasy redirect home1` using the actual ID. Append `--apply` for automatic mode or `--remove` for manual mode. Check `gohomeeasy status`. Manual mode requires a working redirect of your own.
+- **If synchronization stalls**, commit or revert your own pending OpenWrt changes and allow time for retry. Edited or unverified rules and unmarked beta.4 entries may still expose ports. Review Network → Firewall → Port Forwards. Use manual mode for existing rules and custom zone names. Keep `/etc/gohomeeasy-fw.key` private and intact. If cleanup fails, resolve the issue and rerun uninstall.
 - On Linux, `gohomeeasy redirect home1 --nft eth0` emits a dedicated IPv4 nftables table. Substitute your WAN interface. Save and inspect the output, validate with `nft -c -f FILE` and load with `nft -f FILE`. Use your distribution’s persistence mechanism and allow redirected traffic in INPUT. Remove only the dedicated table with `nft delete table ip TABLE`. Stopping the service does not remove system rules.
 
 ### NAS and other LAN hosts
 
-Leave `forward` unset on the main router. On a NAS, set it per TCP or UDP STUN node. For example, a new managed SS node with manual forwarding can be created with an unused ID.
+Leave `forward` unset for existing manual redirects on the main router. On a NAS, set it per TCP or UDP STUN node. For example, a new managed SS node with manual forwarding can be created with an unused ID.
 
 ```sh
 gohomeeasy put <<'JSON'
