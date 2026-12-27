@@ -33,7 +33,7 @@ func (a *App) setup(w http.ResponseWriter, r *http.Request) {
 		if len(c.Nodes) != 0 {
 			return errors.New("已保存节点，请继续设置或到节点管理修改")
 		}
-		credentials(s.Node)
+		prepareNode(s.Node)
 		if s.Node.Managed {
 			c.Box.Source = s.Source
 		}

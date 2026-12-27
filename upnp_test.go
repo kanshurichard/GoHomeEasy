@@ -68,13 +68,13 @@ func TestLeaseOwnership(t *testing.T) {
 					if state.Load() == 2 {
 						desc = "other"
 					}
-					result = "<NewInternalClient>192.168.50.20</NewInternalClient><NewInternalPort>18001</NewInternalPort><NewEnabled>1</NewEnabled><NewPortMappingDescription>" + desc + "</NewPortMappingDescription><NewLeaseDuration>599</NewLeaseDuration>"
+					result = "<NewInternalClient>192.168.50.20</NewInternalClient><NewInternalPort>28001</NewInternalPort><NewEnabled>1</NewEnabled><NewPortMappingDescription>" + desc + "</NewPortMappingDescription><NewLeaseDuration>599</NewLeaseDuration>"
 				case "AddPortMapping":
 					if state.Load() == 3 {
 						fault = 725
 						break
 					}
-					if !strings.Contains(string(b), "<NewLeaseDuration>600</NewLeaseDuration>") || !strings.Contains(string(b), "<NewInternalPort>18001</NewInternalPort>") {
+					if !strings.Contains(string(b), "<NewLeaseDuration>600</NewLeaseDuration>") || !strings.Contains(string(b), "<NewInternalPort>28001</NewInternalPort>") {
 						t.Error("bad request")
 					}
 					state.Store(1)
@@ -95,7 +95,7 @@ func TestLeaseOwnership(t *testing.T) {
 			defer srv.Close()
 			u, _ := url.Parse(srv.URL)
 			g := &igd{homeRoute{client: netip.MustParseAddr("192.168.50.20")}, u, servicePrefix + "WANIPConnection:1"}
-			l := portLease{g, Node{Mode: mode, Bind: 18001}, "GHE-test"}
+			l := portLease{g, Node{Mode: mode, Bind: 18001, Target: 28001}, "GHE-test"}
 			ctx := context.Background()
 			for i := 0; i < 2; i++ {
 				if d, e := l.renew(ctx); e != nil || d != 120*time.Second {
@@ -159,7 +159,7 @@ func TestNASOptions(t *testing.T) {
 		})
 		choice := map[string]string{"upnp": "2", "manual": "3"}[opt]
 		m.input = bufio.NewReader(strings.NewReader("\n\n" + choice + "\n18002\ny\n"))
-		if err := m.node(Node{}, true); err != nil || saved.Forward != opt || saved.Bind != 18002 || !strings.Contains(out.String(), "TCP 外部 18002 → 192.168.50.20:18002") {
+		if err := m.node(Node{}, true); err != nil || saved.Forward != opt || saved.Bind != 18002 || !strings.Contains(out.String(), "TCP 外部 18002 → 192.168.50.20:28001") {
 			t.Fatal(opt, err)
 		}
 	}

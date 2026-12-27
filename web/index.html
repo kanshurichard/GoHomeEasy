@@ -29,7 +29,7 @@
 <h1>从外面连回家</h1>
 <p>推荐使用 Shadowsocks（SS），不用购买域名或申请证书。已有其他协议时，进入管理后选择「添加节点」。</p>
 <label>家里的网络<select id="wMode"><option value="tcp">没有公网 IP · 内置 TCP 穿透</option><option value="lucky">已有 Lucky · 沿用现有穿透</option><option value="static">已有固定入口 · 填写地址</option></select></label>
-<div class="grid" id="wLan"><label>GoHomeEasy 装在哪里？<select id="wForward"><option value="">主路由器 · 不申请额外端口</option><option value="upnp">NAS / 内网 Linux · UPnP 自动转发</option><option value="manual">NAS / 内网 Linux · 手动端口转发</option></select></label><label>转发监听端口<input type="number" min="1024" max="65535" value="18001" id="wBind" required></label></div>
+<div class="grid" id="wLan"><label>GoHomeEasy 装在哪里？<select id="wForward"><option value="">主路由器 · 防火墙重定向</option><option value="upnp">NAS / 内网 Linux · UPnP 自动转发</option><option value="manual">NAS / 内网 Linux · 手动端口转发</option></select></label><label>打洞端口（空闲）<input type="number" min="1024" max="65535" value="18001" id="wBind" required></label></div>
 <div class="grid" hidden id="wStatic"><label>外网 IP 或域名<input id="wHost"></label><label>外网端口<input type="number" min="1" max="65535" id="wPort"></label></div>
 <label>谁来运行 SS？<select id="wManaged"><option value="yes">自动安装 sing-box 并生成密码（推荐）</option><option value="no">我已经有 SS 服务</option></select></label>
 <label id="sourceLabel">核心来源<select id="wSource"><option value="github">GitHub 官方</option><option value="cn">国内加速镜像 · ghproxy.net（第三方）</option><option value="system">复用系统已安装的 sing-box · 节省空间</option></select></label>
@@ -42,7 +42,7 @@
 <h1>家里准备好了吗？</h1>
 <div id="wList" aria-live="polite"></div>
 <p id="wBox"></p>
-<div id="wLucky" hidden><p>将同机 Lucky 的规则指向代理端口，设置 POST 到 <code class="notifyURL">http://127.0.0.1:8787/</code>，填入下列两项并触发通知。请求头含密钥，请勿转发。</p>
+<div id="wLucky" hidden><p>Lucky 使用独立打洞端口，由路由器转发到代理端口，设置 POST 到 <code class="notifyURL">http://127.0.0.1:8787/</code>，填入下列两项并触发通知。请求头含密钥，请勿转发。</p>
 <select aria-label="Lucky 节点" id="wLuckyNode"></select><div class="bar buttons"><button id="wHeaders">复制请求头</button><button id="wBody">复制请求体</button></div></div>
 <p>首次下载可能需要几分钟。已映射表示已拿到地址，最后还要用手机流量验证。可以先设置订阅。</p>
 <div class="bar buttons"><button class="primary" id="toCloud">下一步 · 云端订阅</button><button id="wRefresh">刷新状态</button><button id="wNat">进入 NAT 检测</button></div>
@@ -191,8 +191,8 @@
 <label>服务器 IP 或域名<input name="ip" required></label>
 <label>端口<input name="port" type="number" min="1" max="65535" required></label>
 <label class="wide">STUN 服务器（需支持所选传输方式）<input name="stun" value="stun.nextcloud.com:3478" placeholder="stun.example.org:3478" required></label>
-<label class="wide">GoHomeEasy 装在哪里？<select name="forward"><option value="">主路由器 · 不申请额外端口</option><option value="upnp">NAS / 内网 Linux · UPnP 自动转发</option><option value="manual">NAS / 内网 Linux · 手动端口转发</option></select></label>
-<label>转发监听端口<input name="bind" type="number" min="1024" max="65535" required></label>
+<label class="wide">GoHomeEasy 装在哪里？<select name="forward"><option value="">主路由器 · 防火墙重定向</option><option value="upnp">NAS / 内网 Linux · UPnP 自动转发</option><option value="manual">NAS / 内网 Linux · 手动端口转发</option></select></label>
+<label>打洞端口（空闲）<input name="bind" type="number" min="1024" max="65535" required></label>
 <label>本机代理端口<input name="target" type="number" min="1" max="65535" required placeholder="8000"></label>
 </div>
 <p id="managedHint" hidden></p><p id="hint"></p>

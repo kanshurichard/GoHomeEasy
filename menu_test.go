@@ -102,7 +102,7 @@ type fakeAdmin func(*http.Request) (*http.Response, error)
 func (f fakeAdmin) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 func TestQuickWizard(t *testing.T) {
 	m, _, out := menuFixture(t)
-	m.input = bufio.NewReader(strings.NewReader("\n\n\ny\n"))
+	m.input = bufio.NewReader(strings.NewReader("\n\n\n\ny\n"))
 	m.cfg = defaults()
 	var n Node
 	m.client.Transport = fakeAdmin(func(r *http.Request) (*http.Response, error) {

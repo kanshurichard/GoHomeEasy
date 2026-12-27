@@ -20,6 +20,10 @@ type BoxSettings struct {
 	Manual bool   `json:"manual"`
 }
 
+func prepareNode(n *Node) {
+	n.Direct = n.Mode == "tcp" || n.Mode == "udp"
+	credentials(n)
+}
 func credentials(n *Node) {
 	if !n.Managed {
 		return
@@ -49,7 +53,7 @@ func boxConfig(nodes []Node, dir string) []byte {
 			continue
 		}
 		addr := "127.0.0.1"
-		if n.Bind == 0 {
+		if n.Bind == 0 || n.Direct {
 			addr = "0.0.0.0"
 		}
 		p := map[string]any{"type": n.Type, "tag": "home-" + n.ID, "listen": addr, "listen_port": n.Target}
@@ -127,7 +131,7 @@ func (a *App) boxState(status string, b []byte) {
 	hash := sha256.Sum256(b)
 	if a.running != hash {
 		a.running = hash
-		a.reconcileRelays()
+		a.reconcileProbes()
 		a.signal()
 	}
 }

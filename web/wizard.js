@@ -64,7 +64,7 @@ function updateNodeForm() {
     field.required=!(field.disabled=!!field.closest("[hidden]"));
   }
   const target=$("wTarget").value, bind=$("wBind").value;
-  $("wNotice").textContent = (mode==="tcp" ? forwardHint(mode,$("wForward").value,bind)+"在所有 IPv4 接口监听 "+bind+"，转发到本机代理端口 "+target+"。" :
+  $("wNotice").textContent = (mode==="tcp" ? forwardHint(mode,$("wForward").value,bind,target)+(managed ? "托管代理监听所有 IPv4 接口，请检查防火墙。" : "") :
     managed ? "代理在所有 IPv4 接口监听 "+target+"，请检查防火墙。" : "请确认已有代理需要密码。")+
     (managed ? ($("wSource").value==="system" ? "复用系统核心，更新由系统负责。" : "自动匹配 "+latest.platform+"，校验官方摘要。") : "")+
     (config.cloud.url ? "已连接云端，节点就绪后会同步地址和凭据。" : "");

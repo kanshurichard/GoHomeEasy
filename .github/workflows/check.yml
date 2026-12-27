@@ -30,7 +30,9 @@ jobs:
           echo '{"id":"home","ip":"example.org","port":8000,"password":"test"}' | ./gohomeeasy -config test.json put
           ./gohomeeasy -config test.json status | grep example.org
       - name: Check LAN HTTPS and port conflicts in an isolated network
-        run: sudo unshare -n sh deploy/test-lan.sh
+        run: |
+          if ! command -v nft >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y nftables; fi
+          sudo unshare -n sh deploy/test-lan.sh
       - name: Check version-independent commands
         run: |
           sh deploy/update-guides.sh --check

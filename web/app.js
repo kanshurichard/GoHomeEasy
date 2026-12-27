@@ -60,7 +60,7 @@ async function refresh() {
     const edit = el("button","编辑"), del = el("button","删除","danger");
     edit.onclick = ()=>openEditor(n);
     del.onclick = action(async()=>{
-      if (!confirm("删除节点「"+n.name+"」并更新订阅？")) return;
+      if (!confirm("删除节点「"+n.name+"」并更新订阅？"+(n.bind && n.forward!=="upnp" ? " 请同时删除防火墙里的旧转发规则。" : ""))) return;
       await api("node/"+n.id,"DELETE");
       await refresh();
     });
@@ -121,12 +121,14 @@ function openEditor(node) {
   adjust();
   dialog.showModal();
 }
-function forwardHint(mode,forward,port) {
-  if (!forward || !port || !["tcp","udp"].includes(mode)) return "";
-  const rule = mode.toUpperCase()+" 外部 "+port+" → "+(latest.lan_ip || "本机局域网 IP")+":"+port;
-  const action = forward==="upnp" ? "保存后会通过 UPnP 自动申请并续期 "+rule+"。" :
-    "请先在路由器的端口转发中保存 "+rule+"。程序不会修改或验证手动规则。";
-  return action+"请固定本机局域网 IP，仅放行此端口，切勿转发 SSH、管理页或文件共享端口。";
+function forwardHint(mode,forward,port,target) {
+  if (!port || !target || !["tcp","udp"].includes(mode)) return "请填写打洞端口和代理端口。";
+  if (+port===+target) return "端口冲突。请给打洞选择另一个空闲端口，保留代理原端口。";
+  const rule = mode.toUpperCase()+" 外部 "+port+" → "+(forward ? (latest.lan_ip || "本机局域网 IP")+":" : "本机代理 ")+target;
+  const action = forward==="upnp" ? "保存后通过 UPnP 申请并续期 "+rule+"。" :
+    forward==="manual" ? "请固定 NAS 地址，在路由器设置 "+rule+"。旧的同端口规则需要更改。" :
+    "需在主路由器防火墙设置 "+rule+"。保存后按节点状态中的提示操作。";
+  return action+"GoHomeEasy 只打洞，不转发流量。代理须启用认证，不能只监听 127.0.0.1。请勿转发管理或文件共享端口。";
 }
 function adjust() {
   const type = fields.type.value, uuid = ["vless","vmess"].includes(type);
@@ -148,21 +150,21 @@ function adjust() {
     fields[k].required = !managed;
     fields[k].placeholder = managed ? "留空自动生成" : "";
   }
-  if (managed && !fields.target.value) {
+  if (managed && !fields.target.value && document.activeElement!==fields.target) {
     let port = 28001;
     while (config.nodes.some(n=>n.target===port || n.bind===port)) port++;
     fields.target.value = port;
   }
   $("managedHint").hidden = !managed;
   const secure = type === "trojan" || hy || (uuid && fields.tls.value === "true");
-  $("managedHint").textContent = "保存后从已选下载源安装 sing-box。" + (stun ? "代理只监听本机。" : "代理将监听所有 IPv4 接口，请检查入站规则。") +
+  $("managedHint").textContent = "保存后从已选下载源安装 sing-box。" + "代理将监听所有 IPv4 接口，请检查入站规则。" +
     (secure ? "请在配置目录预先放置以节点 ID 命名的 .crt 证书链和 .key 私钥。" : "");
 
-  $("hint").textContent = stun ? forwardHint(mode.value,fields.forward.value,fields.bind.value)+"请确认信任所填 STUN 服务器。将在所有 IPv4 接口监听并转发至本机 127.0.0.1。只填写已开启认证的代理端口，切勿转发管理服务。请单独核对防火墙。" :
+  $("hint").textContent = stun ? forwardHint(mode.value,fields.forward.value,fields.bind.value,fields.target.value)+"请使用可信的 STUN 服务器。" :
     mode.value === "lucky" ? "保存后到「订阅与 Lucky」复制通知模板。收到通知后节点才会加入订阅。" : "请确保服务器端口可从外网访问。";
 }
 for (const k of ["type","mode","tls","managed","forward"]) fields[k].onchange = adjust;
-fields.bind.oninput = adjust;
+fields.target.oninput = fields.bind.oninput = adjust;
 $("add").onclick = ()=>openEditor();
 $("cancel").onclick = ()=>dialog.close();
 form.onsubmit = action(async()=>{

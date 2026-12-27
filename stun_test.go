@@ -50,14 +50,13 @@ func udpListener(t *testing.T) *net.UDPConn {
 	t.Cleanup(func() { c.Close() })
 	return c
 }
-func TestMappingAndForwarding(t *testing.T) {
+func TestSTUNOnly(t *testing.T) {
 	for _, mode := range []string{"tcp", "udp"} {
 		t.Run(mode, func(t *testing.T) {
 			n := Node{Mode: mode}
 			if mode == "tcp" {
-				stun, echo := tcpListener(t), tcpListener(t)
+				stun := tcpListener(t)
 				n.STUN = stun.Addr().String()
-				n.Target = Port(echo.Addr().(*net.TCPAddr).Port)
 				go func() {
 					c, e := stun.Accept()
 					if e != nil {
@@ -71,34 +70,17 @@ func TestMappingAndForwarding(t *testing.T) {
 					c.Write(success(b, c.RemoteAddr().(*net.TCPAddr).Port))
 					io.Copy(io.Discard, c)
 				}()
-				go func() {
-					c, e := echo.Accept()
-					if e != nil {
-						return
-					}
-					defer c.Close()
-					io.Copy(c, c)
-				}()
+
 			} else {
-				stun, echo := udpListener(t), udpListener(t)
+				stun := udpListener(t)
 				n.STUN = stun.LocalAddr().String()
-				n.Target = Port(echo.LocalAddr().(*net.UDPAddr).Port)
 				go func() {
 					b := make([]byte, 20)
 					if _, addr, e := stun.ReadFromUDP(b); e == nil {
 						stun.WriteToUDP(success(b, addr.Port), addr)
 					}
 				}()
-				go func() {
-					b := make([]byte, 99)
-					for {
-						size, addr, e := echo.ReadFromUDP(b)
-						if e != nil {
-							return
-						}
-						echo.WriteToUDP(b[:size], addr)
-					}
-				}()
+
 			}
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
@@ -116,17 +98,16 @@ func TestMappingAndForwarding(t *testing.T) {
 				t.Fatal("timeout")
 			}
 			c, e := net.DialTimeout(mode+"4", "127.0.0.1:"+strconv.Itoa(int(mappedPort)), time.Second)
-			if e != nil {
-				t.Fatal(e)
-			}
-			defer c.Close()
-			c.SetDeadline(time.Now().Add(2 * time.Second))
-			if _, e = c.Write([]byte("reply")); e != nil {
-				t.Fatal(e)
-			}
-			b := make([]byte, 5)
-			if _, e = io.ReadFull(c, b); e != nil || string(b) != "reply" {
-				t.Fatal(e, string(b))
+			if e == nil {
+				defer c.Close()
+				if mode == "tcp" {
+					t.Fatal("unexpected inbound TCP listener")
+				}
+				c.SetDeadline(time.Now().Add(100 * time.Millisecond))
+				c.Write([]byte("test"))
+				if _, e = c.Read(make([]byte, 16)); e == nil {
+					t.Fatal("unexpected reply on control port")
+				}
 			}
 			cancel()
 			select {

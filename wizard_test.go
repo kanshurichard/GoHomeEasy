@@ -9,7 +9,7 @@ import (
 func TestFirstRunAndResume(t *testing.T) {
 	m, _, out := menuFixture(t)
 	m.first = true
-	play(t, m, "1\n2\n\n\n\nn\n0\n")
+	play(t, m, "1\n2\n\n\n\n\nn\n0\n")
 	if !strings.Contains(out.String(), "回家配置向导") || len(m.cfg.Nodes) != 0 || m.cfg.Box.Source != "github" {
 		t.Fatal("cancel must not change configuration")
 	}

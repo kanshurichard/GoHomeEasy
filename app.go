@@ -209,7 +209,7 @@ type App struct {
 	boxWake, boxUpdate, boxDone chan struct{}
 	boxStatus                   string
 	running                     [32]byte
-	relays                      sync.WaitGroup
+	probes                      sync.WaitGroup
 	sync.Mutex
 	ctx        context.Context
 	path       string
@@ -240,7 +240,7 @@ func (a *App) reconcile() {
 	case a.boxWake <- struct{}{}:
 	default:
 	}
-	a.reconcileRelays()
+	a.reconcileProbes()
 	if a.cfg.Cloud.URL == "" {
 		a.syncStatus = "未配置"
 	} else {
@@ -252,7 +252,7 @@ func (a *App) boxReady() bool {
 	base, _ := filepath.Abs(filepath.Dir(a.path))
 	return a.running == sha256.Sum256(boxConfig(a.cfg.Nodes, base))
 }
-func (a *App) reconcileRelays() {
+func (a *App) reconcileProbes() {
 	ready := a.boxReady()
 	for id, w := range a.jobs {
 		i := a.cfg.index(id)
@@ -262,15 +262,15 @@ func (a *App) reconcileRelays() {
 		}
 	}
 	for _, n := range a.cfg.Nodes {
-		if a.ctx.Err() != nil || n.Managed && !ready || n.Bind == 0 || a.jobs[n.ID] != nil {
+		if a.ctx.Err() != nil || n.pendingDirect() || n.Managed && !ready || n.Bind == 0 || a.jobs[n.ID] != nil {
 			continue
 		}
 		ctx, cancel := context.WithCancel(a.ctx)
 		w := &worker{node: n, cancel: cancel}
 		a.jobs[n.ID] = w
-		a.relays.Add(1)
+		a.probes.Add(1)
 		go func() {
-			defer a.relays.Done()
+			defer a.probes.Done()
 			traverse(ctx, n, func(m mapping) {
 				a.Lock()
 				defer a.Unlock()
@@ -314,7 +314,7 @@ func (a *App) change(rev string, mutate func(*Config) error) error {
 	return nil
 }
 
-// Caller holds a.Lock. Never send relay targets or STUN settings to the cloud.
+// Caller holds a.Lock. Never send local ports or STUN settings to the cloud.
 func (a *App) active() []Node {
 	nodes := []Node{}
 	ready := a.boxReady()
@@ -330,6 +330,7 @@ func (a *App) active() []Node {
 		if n.IP == "" {
 			continue
 		}
+		n.Direct = false
 		n.Forward = ""
 		n.STUN = ""
 		n.Bind = 0

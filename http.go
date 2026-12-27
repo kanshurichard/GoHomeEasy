@@ -92,8 +92,11 @@ func lanClient() string {
 }
 
 func (n Node) forwardHint(ip string) string {
-	if n.Forward == "" {
+	if n.Bind == 0 {
 		return ""
+	}
+	if n.Forward == "" {
+		return fmt.Sprintf("请在主路由器配置 %s WAN %d → 本机代理 %d（OpenWrt 预览：gohomeeasy redirect %s）", strings.ToUpper(n.Mode), n.Bind, n.Target, n.ID)
 	}
 	if ip == "" {
 		ip = "本机局域网 IP"
@@ -102,7 +105,7 @@ func (n Node) forwardHint(ip string) string {
 	if n.Forward == "upnp" {
 		action = "UPnP 自动申请并续期"
 	}
-	return fmt.Sprintf("%s %s 外部 %d → %s:%d", action, strings.ToUpper(n.Mode), n.Bind, ip, n.Bind)
+	return fmt.Sprintf("%s %s 外部 %d → %s:%d", action, strings.ToUpper(n.Mode), n.Bind, ip, n.Target)
 }
 
 func (a *App) status() map[string]any {
@@ -129,6 +132,9 @@ func (a *App) status() map[string]any {
 		}
 		if n.Managed && !ready {
 			s = "等待 sing-box 就绪"
+		}
+		if n.pendingDirect() {
+			s = "旧版转发已停用，请编辑并重新保存节点，核对代理监听和路由器规则"
 		}
 		if hint := n.forwardHint(ip); hint != "" {
 			s += " · " + hint
@@ -190,7 +196,7 @@ func (a *App) adminHandler(addr string, p netip.Prefix) http.Handler {
 				n.IP = c.Nodes[i].IP
 				n.Port = c.Nodes[i].Port
 			}
-			credentials(&n)
+			prepareNode(&n)
 			c.upsert(n)
 			return nil
 		})

@@ -256,8 +256,8 @@ func (l portLease) key() string {
 
 func (l portLease) check(ctx context.Context) (igdResult, error) {
 	v, err := l.g.call(ctx, "GetSpecificPortMappingEntry", l.key())
-	if err == nil && (v.Client != l.g.route.client.String() || v.Port != int(l.node.Bind) || v.Description != l.label) {
-		return v, errors.New("UPnP 端口已有其他规则，请更换转发监听端口")
+	if err == nil && (v.Client != l.g.route.client.String() || v.Port != int(l.node.Target) || v.Description != l.label) {
+		return v, errors.New("UPnP 端口已有其他规则，请更换打洞端口")
 	}
 	return v, err
 }
@@ -266,7 +266,7 @@ func (l portLease) renew(ctx context.Context) (time.Duration, error) {
 	if _, err := l.check(ctx); err != nil && err != noEntry {
 		return 0, err
 	}
-	args := fmt.Sprintf("%s<NewInternalPort>%d</NewInternalPort><NewInternalClient>%s</NewInternalClient><NewEnabled>1</NewEnabled><NewPortMappingDescription>%s</NewPortMappingDescription><NewLeaseDuration>600</NewLeaseDuration>", l.key(), l.node.Bind, l.g.route.client, l.label)
+	args := fmt.Sprintf("%s<NewInternalPort>%d</NewInternalPort><NewInternalClient>%s</NewInternalClient><NewEnabled>1</NewEnabled><NewPortMappingDescription>%s</NewPortMappingDescription><NewLeaseDuration>600</NewLeaseDuration>", l.key(), l.node.Target, l.g.route.client, l.label)
 	if _, err := l.g.call(ctx, "AddPortMapping", args); err != nil {
 		return 0, err
 	}
@@ -288,13 +288,14 @@ func (l portLease) release() {
 	}
 }
 
-// A listener must own the port before any rule is requested. Keep the listener
-// alive during cleanup and stop reporting if the router no longer confirms it.
+// The STUN socket owns the external port. The gateway forwards incoming
+// traffic directly to the proxy, never to the STUN socket.
 func withForward(ctx context.Context, n Node, run func(context.Context) error) error {
 	if n.Forward != "upnp" {
 		return run(ctx)
 	}
-	g, err := discoverIGD(ctx, currentRoute())
+	route := currentRoute()
+	g, err := discoverIGD(ctx, route)
 	if err != nil {
 		return err
 	}

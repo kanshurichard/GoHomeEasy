@@ -436,8 +436,8 @@ func (m *menu) node(n Node, quick bool) error {
 			used[x.Target] = true
 		}
 	}
-	relay := n.Mode == "tcp" || n.Mode == "udp"
-	if relay {
+	probe := n.Mode == "tcp" || n.Mode == "udp"
+	if probe {
 		if n.Bind == 0 {
 			n.Bind = 18001
 			for used[n.Bind] {
@@ -448,7 +448,7 @@ func (m *menu) node(n Node, quick bool) error {
 			n.STUN = "stun.nextcloud.com:3478"
 		}
 		options := []string{"", "upnp", "manual"}
-		how := m.choose("GoHomeEasy 装在哪里？", choiceIndex(n.Forward, options), "主路由器 · 不申请额外端口", "NAS / 内网 Linux · 用 UPnP 自动转发", "NAS / 内网 Linux · 自己在路由器上转发")
+		how := m.choose("GoHomeEasy 装在哪里？", choiceIndex(n.Forward, options), "主路由器 · 用防火墙重定向到本机代理", "NAS / 内网 Linux · 用 UPnP 自动转发", "NAS / 内网 Linux · 自己在路由器上转发")
 		if how == 0 {
 			return nil
 		}
@@ -456,15 +456,13 @@ func (m *menu) node(n Node, quick bool) error {
 		if !quick {
 			n.STUN = m.line("STUN 服务器（地址:端口）", n.STUN, false)
 		}
-		if !quick || n.Forward != "" {
-			n.Bind = m.port("转发监听端口", n.Bind)
-		}
+		n.Bind = m.port("打洞端口（空闲，与代理端口不同）", n.Bind)
 	} else {
 		n.Bind = 0
 		n.Forward = ""
 		n.STUN = ""
 	}
-	if n.Managed || relay {
+	if n.Managed || probe {
 		if n.Target == 0 {
 			n.Target = 28001
 			for used[n.Target] || n.Target == n.Bind {
@@ -474,7 +472,7 @@ func (m *menu) node(n Node, quick bool) error {
 				n.Target = 8000
 			}
 		}
-		if !quick || !relay {
+		if !quick || !probe {
 			n.Target = m.port("家里代理实际监听的端口", n.Target)
 		}
 	}
@@ -513,7 +511,7 @@ func (m *menu) node(n Node, quick bool) error {
 	if m.cancel {
 		return nil
 	}
-	credentials(&n)
+	prepareNode(&n)
 	if err := n.validate(); err != nil {
 		return err
 	}
@@ -529,14 +527,17 @@ func (m *menu) node(n Node, quick bool) error {
 	if n.Managed {
 		m.say("托管 sing-box · 下载源 %s · 代理端口 %d", m.cfg.Box.Source, n.Target)
 	}
-	if relay {
+	if probe {
 		if hint := n.forwardHint(m.status.LANIP); hint != "" {
-			m.say("%s。请固定本机局域网地址，仅放行此端口。不要转发 SSH、管理页或文件共享端口。", hint)
+			m.say("%s。只允许带认证的代理，切勿转发 SSH、管理页或文件共享。", hint)
 			if n.Forward == "manual" {
 				m.say("先在路由器保存这条规则，再确认节点。程序不会替你更改或验证手动规则。")
 			}
 		}
-		m.say("将在所有 IPv4 接口监听 %d，转至本机 %d。请确认目标启用了认证。", n.Bind, n.Target)
+		m.say("%d 仅用于 STUN 打洞，数据由路由器直接交给代理 %d。代理不能只监听 127.0.0.1。", n.Bind, n.Target)
+		if n.Managed {
+			m.say("托管代理将监听所有 IPv4 接口，请确保防火墙阻止从公网直连代理原端口。")
+		}
 	} else if n.Managed {
 		m.say("代理将监听所有 IPv4 接口，请检查防火墙。")
 	}
@@ -547,10 +548,20 @@ func (m *menu) node(n Node, quick bool) error {
 		return nil
 	}
 	if m.wizardSource != "" {
-		return m.call("PUT", "setup", setupRequest{Node: &n, Source: m.wizardSource}, nil)
-	}
-	if err := m.change("PUT", "node", n); err != nil {
+		if err := m.call("PUT", "setup", setupRequest{Node: &n, Source: m.wizardSource}, nil); err != nil {
+			return err
+		}
+	} else if err := m.change("PUT", "node", n); err != nil {
 		return err
+	}
+	if probe && n.Forward == "" && canRedirect() {
+		m.say("OpenWrt 防火墙规则预览\n%s", n.openWrtPreview())
+		if m.confirm("确认 WAN 区域为 wan、端口无冲突，并保存规则和重新加载防火墙？") {
+			return changeRedirect(n, false)
+		}
+	}
+	if m.wizardSource != "" {
+		return nil
 	}
 	if n.Mode == "lucky" {
 		m.say("下一步选 5，复制 Lucky 通知模板并触发一次通知。")

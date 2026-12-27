@@ -1,4 +1,4 @@
-"""Exercise Linux SSDP, UPnP, STUN, relay and shutdown in test-lan.sh's namespace."""
+"""Exercise Linux SSDP, UPnP, STUN, direct delivery and shutdown in test-lan.sh's namespace."""
 import http.server
 import json
 import os
@@ -41,13 +41,13 @@ class Router(http.server.BaseHTTPRequestHandler):
         data = ''
         if action == 'AddPortMapping':
             assert body.findtext('NewInternalClient') == client
-            assert body.findtext('NewInternalPort') == '18001'
+            assert body.findtext('NewInternalPort') == '28001'
             rule = body.findtext('NewPortMappingDescription')
         elif action == 'GetSpecificPortMappingEntry':
             if rule is None:
                 status = 500
             else:
-                data = (f'<NewInternalClient>{client}</NewInternalClient><NewInternalPort>18001</NewInternalPort>'
+                data = (f'<NewInternalClient>{client}</NewInternalClient><NewInternalPort>28001</NewInternalPort>'
                         f'<NewPortMappingDescription>{rule}</NewPortMappingDescription>'
                         '<NewEnabled>1</NewEnabled><NewLeaseDuration>600</NewLeaseDuration>')
         elif action == 'DeletePortMapping':
@@ -86,7 +86,7 @@ def discover():
 
 router = http.server.HTTPServer((gateway, 8090), Router)
 stun = socketserver.TCPServer((gateway, 3478), STUN)
-proxy = socketserver.TCPServer(('127.0.0.1', 28001), Echo)
+proxy = socketserver.TCPServer((client, 28001), Echo)
 multicast = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 multicast.bind(('', 1900))
 multicast.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
@@ -114,11 +114,14 @@ try:
     else:
         raise AssertionError(status)
     assert status['lan_ip'] == client and 'UPnP 已确认' in status['nodes']['nas']
-    with socket.create_connection((client, 18001), timeout=2) as conn:
+    assert f'{client}:28001' in status['nodes']['nas']
+    with socket.socket() as check:
+        assert check.connect_ex((client, 18001)) != 0, 'unexpected userspace listener'
+    with socket.create_connection((client, 28001), timeout=2) as conn:
         conn.sendall(b'test\n')
         assert conn.makefile('rb').readline() == b'test\n'
 finally:
     proc.terminate()
     proc.wait(timeout=8)
 assert deleted.is_set() and rule is None
-print('Verified gateway discovery, temporary IGD rule, distinct STUN port, relay and lease cleanup.')
+print('Verified gateway discovery, temporary IGD rule, distinct STUN port, direct proxy port and lease cleanup.')

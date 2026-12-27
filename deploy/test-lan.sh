@@ -6,8 +6,10 @@ nas_test=$PWD/deploy/test-nas.py
 work=$(mktemp -d)
 pid=
 blocker=
+peer=
 cleanup() {
     if [ -n "$pid" ]; then kill "$pid" || true; fi
+    if [ -n "$peer" ]; then kill "$peer" || true; fi
     if [ -n "$blocker" ]; then kill "$blocker" || true; fi
     rm -rf "$work"
 }
@@ -66,3 +68,52 @@ echo "Verified TLS, LAN restrictions, busy ports, certificate reuse and restart.
 ip route add default via 192.168.50.254 dev br-lan
 ip address add 192.168.50.254/32 dev lo
 python3 "$nas_test" "$bin"
+
+# Real packets enter via a virtual WAN. Verify REDIRECT still works when the
+# GoHomeEasy process is stopped and the original peer address reaches the proxy.
+unshare -n sleep 60 &
+peer=$!
+sleep 1
+test "$(readlink /proc/$peer/ns/net)" != "$(readlink /proc/self/ns/net)"
+ip link add testwan type veth peer name sender
+ip link set sender netns "$peer"
+ip addr add 10.19.0.1/24 dev testwan
+ip link set testwan up
+nsenter -t "$peer" -n ip addr add 10.19.0.2/24 dev sender
+nsenter -t "$peer" -n ip link set sender up
+python3 - "$peer" "$bin" <<'PYTEST'
+import sys, subprocess, socket, json
+peer, binary = sys.argv[1:]
+config = json.load(open('config.json'))
+for mode, kind, source, target in [('tcp', socket.SOCK_STREAM, 10000, 8000), ('udp', socket.SOCK_DGRAM, 10001, 8001)]:
+    config['nodes'] = [dict(id=mode,mode=mode,bind=source,target=target,stun='192.168.50.254:3478',password='test',direct=True)]
+    with open('config.json', 'w') as f:
+        json.dump(config,f)
+    rules = subprocess.check_output([binary,'-config','config.json','redirect',mode,'--nft','testwan'])
+    subprocess.run(['nft','-f','-'],input=rules,check=True)
+    with socket.socket(type=kind) as server:
+        server.settimeout(5)
+        server.bind(('10.19.0.1',target))
+        if mode=='tcp':
+            server.listen()
+        with subprocess.Popen(['nsenter','-t',peer,'-n','python3','-c',f"""
+import socket
+with socket.socket(type={int(kind)}) as s:
+    s.settimeout(4)
+    s.connect(('10.19.0.1',{source}))
+    s.sendall(b'hello')
+    assert s.recv(16)==b'ok'
+"""]) as client:
+            if mode=='tcp':
+                conn,remote=server.accept()
+                with conn:
+                    assert conn.recv(16)==b'hello'
+                    conn.sendall(b'ok')
+            else:
+                msg,remote=server.recvfrom(16)
+                assert msg==b'hello'
+                server.sendto(b'ok',remote)
+            assert remote[0]=='10.19.0.2'
+            assert client.wait(timeout=5)==0
+    print(f'Kernel {mode} {source}->{target} passed with daemon stopped and original peer preserved')
+PYTEST

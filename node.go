@@ -30,6 +30,9 @@ func (p *Port) UnmarshalJSON(b []byte) error {
 }
 
 type Node struct {
+	// Older installations used a loopback-only proxy. Require a new save
+	// before switching these nodes to a directly reachable inbound.
+	Direct   bool   `json:"direct,omitempty"`
 	Managed  bool   `json:"managed,omitempty"`
 	ID       string `json:"id"`
 	Name     string `json:"name"`
@@ -70,6 +73,7 @@ func hostOK(s string) bool {
 func clean(s string, max int) bool {
 	return len(s) <= max && strings.IndexFunc(s, unicode.IsControl) < 0
 }
+func (n Node) pendingDirect() bool { return n.Bind != 0 && !n.Direct }
 func (n *Node) validate() error {
 	if n.ID == "" {
 		n.ID = "default"
@@ -161,11 +165,12 @@ func (n *Node) validate() error {
 			return errors.New("请填写 STUN 服务器 host:port")
 		}
 		if n.Bind < 1024 || n.Target < 1 || n.Bind == n.Target {
-			return errors.New("转发端口必须 ≥ 1024，且与本机代理端口不同")
+			return errors.New("打洞端口须 ≥ 1024，且不能与 SS 等代理服务共用端口")
 		}
 		n.IP = ""
 		n.Port = 0
 	case "static", "lucky":
+		n.Direct = false
 		n.Bind = 0
 		if !n.Managed {
 			n.Target = 0

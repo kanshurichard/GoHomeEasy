@@ -33,6 +33,7 @@ const usage = `gohomeeasy [-config /etc/gohomeeasy/config.json] COMMAND
   keys                 显示本机密钥
   platform             显示本机 sing-box 下载架构，无需启动服务
   nat [host:port]      检测 UDP NAT 类型，无需启动服务
+  redirect ID [--apply|--remove|--nft 网卡名]  预览或管理 OpenWrt 重定向，生成 Linux 规则
   status | list        映射状态与云端同步结果
   put < node.json      新建或替换单个节点
   delete ID            删除节点
@@ -142,6 +143,8 @@ func run(path string, args []string) error {
 		return e
 	}
 	switch cmd {
+	case "redirect":
+		return redirectCLI(c, args[1:])
 	case "keys":
 		fmt.Printf("Admin: %s\nRead:  %s\nWrite: %s\n", c.Admin, c.Read, c.Write)
 		return nil
@@ -258,7 +261,7 @@ func serve(path string, c Config) error {
 		// Wait for in-flight reconciliation before joining lease cleanup.
 		a.Lock()
 		a.Unlock()
-		a.relays.Wait()
+		a.probes.Wait()
 	}()
 	a.web.Note = note
 	if external != nil {
