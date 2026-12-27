@@ -95,6 +95,9 @@ func (n Node) forwardHint(ip string) string {
 	if n.Bind == 0 {
 		return ""
 	}
+	if n.Forward == "openwrt" {
+		return fmt.Sprintf("OpenWrt %s WAN %d → 本机代理 %d", strings.ToUpper(n.Mode), n.Bind, n.Target)
+	}
 	if n.Forward == "" {
 		return fmt.Sprintf("请在主路由器配置 %s WAN %d → 本机代理 %d（OpenWrt 预览：gohomeeasy redirect %s）", strings.ToUpper(n.Mode), n.Bind, n.Target, n.ID)
 	}
@@ -139,9 +142,18 @@ func (a *App) status() map[string]any {
 		if hint := n.forwardHint(ip); !n.pendingDirect() && hint != "" {
 			s += " · " + hint
 		}
+		if n.Forward == "openwrt" {
+			if a.firewall.allows(n) {
+				s += " · 防火墙已同步"
+			} else if !a.firewall.Available {
+				s = "OpenWrt 防火墙服务未就绪，暂不上报"
+			} else {
+				s = "等待 OpenWrt 规则生效，暂不上报 · " + n.forwardHint(ip)
+			}
+		}
 		states[n.ID] = s
 	}
-	return map[string]any{"lan_ip": ip, "nodes": states, "singbox": a.boxStatus, "platform": platform(), "source": a.cfg.Box.Source, "cloud": a.syncStatus, "rev": a.rev, "deployment": a.deployment, "web": a.web}
+	return map[string]any{"firewall": a.firewall, "lan_ip": ip, "nodes": states, "singbox": a.boxStatus, "platform": platform(), "source": a.cfg.Box.Source, "cloud": a.syncStatus, "rev": a.rev, "deployment": a.deployment, "web": a.web}
 }
 func (a *App) admin() http.Handler {
 	a.Lock()

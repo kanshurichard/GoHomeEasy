@@ -25,6 +25,7 @@ import (
 var version = "dev"
 
 type serviceStatus struct {
+	Firewall   firewallStatus    `json:"firewall"`
 	LANIP      string            `json:"lan_ip"`
 	Web        webInfo           `json:"web"`
 	Deployment deploymentStatus  `json:"deployment"`
@@ -248,6 +249,9 @@ func (m *menu) loop() error {
 		} else {
 			m.say("  服务运行中  ·  %d 个节点  ·  云端 %s", len(m.cfg.Nodes), m.status.Cloud)
 			m.say("  sing-box  %s", m.status.Singbox)
+			if m.status.Firewall.Note != "" {
+				m.say("  防火墙  %s", m.status.Firewall.Note)
+			}
 			if m.status.Web.URL != "" {
 				m.say("  网页管理  %s", m.status.Web.URL)
 			}
@@ -342,8 +346,8 @@ func (m *menu) nodes() error {
 		}
 	case 3:
 		if n := m.pickNode(false); n.ID != "" && m.confirm("删除「"+n.Name+"」并从订阅中移除？") {
-			if n.Bind != 0 && n.Forward != "upnp" {
-				m.say("请同时清理手动转发规则。OpenWrt 生成的规则用 gohomeeasy redirect %s --remove 撤销。", n.ID)
+			if n.Bind != 0 && n.Forward != "upnp" && n.Forward != "openwrt" {
+				m.say("请同时清理节点 %s 的手动转发规则。", n.ID)
 			}
 			return m.change("DELETE", "node/"+n.ID, nil)
 		}
@@ -351,6 +355,9 @@ func (m *menu) nodes() error {
 	return nil
 }
 func (m *menu) list() {
+	if m.status.Firewall.Note != "" {
+		m.say("防火墙 · %s", m.status.Firewall.Note)
+	}
 	for _, n := range m.cfg.Nodes {
 		m.say("  %s (%s) · %s / %s · %s", n.Name, n.ID, n.Type, n.Mode, m.status.Nodes[n.ID])
 	}
@@ -451,7 +458,15 @@ func (m *menu) node(n Node, quick bool) error {
 			n.STUN = "stun.nextcloud.com:3478"
 		}
 		options := []string{"", "upnp", "manual"}
-		how := m.choose("GoHomeEasy 装在哪里？", choiceIndex(n.Forward, options), "主路由器 · 用防火墙重定向到本机代理", "NAS / 内网 Linux · 用 UPnP 自动转发", "NAS / 内网 Linux · 自己在路由器上转发")
+		locations := []string{"主路由器 · 使用已有或手动设置的规则", "NAS / 内网 Linux · 用 UPnP 自动转发", "NAS / 内网 Linux · 自己在路由器上转发"}
+		if m.status.Firewall.Available || n.Forward == "openwrt" {
+			options = append([]string{"openwrt"}, options...)
+			locations = append([]string{"OpenWrt 主路由器 · 自动配置防火墙（wan 区域）"}, locations...)
+			if !editing {
+				n.Forward = "openwrt"
+			}
+		}
+		how := m.choose("GoHomeEasy 装在哪里？", choiceIndex(n.Forward, options), locations...)
 		if how == 0 {
 			return nil
 		}
@@ -557,11 +572,8 @@ func (m *menu) node(n Node, quick bool) error {
 	} else if err := m.change("PUT", "node", n); err != nil {
 		return err
 	}
-	if probe && n.Forward == "" && canRedirect() {
-		m.say("OpenWrt 防火墙规则预览\n%s", n.openWrtPreview())
-		if m.confirm("确认 WAN 区域为 wan、端口无冲突，并保存规则和重新加载防火墙？") {
-			return changeRedirect(n, false)
-		}
+	if n.Forward == "openwrt" {
+		m.say("OpenWrt 正在自动同步规则，编辑或删除时会清理程序创建的旧规则。")
 	}
 	if m.wizardSource != "" {
 		return nil

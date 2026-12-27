@@ -5,13 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"regexp"
 	"strings"
 )
 
-// Only the local CLI can install a persistent OpenWrt redirect. The web
-// process and sing-box need no privileges to administer the firewall.
+// The CLI and web UI save the same constrained intent. Only the procd
+// firewall process can install an OpenWrt redirect.
 func ruleID(id string) string {
 	sum := sha256.Sum256([]byte(id))
 	return fmt.Sprintf("ghe_%x", sum[:8])
@@ -52,15 +51,13 @@ func redirectCLI(c Config, args []string) error {
 		return errors.New(usage)
 	}
 	id := args[0]
-	if len(args) == 2 && args[1] == "--remove" {
-		return changeRedirect(Node{ID: id}, true)
-	}
+
 	i := c.index(id)
 	if i < 0 {
 		return errors.New("未找到节点")
 	}
 	n := c.Nodes[i]
-	if n.Bind == 0 || n.Forward != "" || n.pendingDirect() {
+	if n.Bind == 0 || n.Forward != "" && n.Forward != "openwrt" || n.pendingDirect() {
 		return errors.New("仅支持已确认使用主路由器防火墙的内置穿透节点")
 	}
 	switch {
@@ -73,8 +70,26 @@ func redirectCLI(c Config, args []string) error {
 			return err
 		}
 		fmt.Print(rule)
-	case len(args) == 2 && args[1] == "--apply":
-		return changeRedirect(n, false)
+	case len(args) == 2 && (args[1] == "--apply" || args[1] == "--remove"):
+		if !readFWStatus().Available {
+			return errors.New("OpenWrt 防火墙服务未就绪")
+		}
+		m := menu{cfg: c, client: localClient(), output: os.Stdout}
+		var current Config
+		if err := m.call("GET", "config", nil, &current); err != nil {
+			return err
+		}
+		if i := current.index(id); i < 0 || current.Nodes[i] != n {
+			return errors.New("节点已变化，请重新预览")
+		}
+		n.Forward = ""
+		if args[1] == "--apply" {
+			n.Forward = "openwrt"
+		}
+		if err := m.call("PUT", "node", n, nil); err != nil {
+			return err
+		}
+		fmt.Println("已保存防火墙设置。请用 gohomeeasy status 查看同步结果。")
 	default:
 		return errors.New(usage)
 	}
@@ -94,63 +109,4 @@ func canRedirect() bool {
 		}
 	}
 	return true
-}
-
-func changeRedirect(n Node, remove bool) error {
-	if !canRedirect() {
-		return errors.New("自动应用需要在 OpenWrt 本机以 root 运行，其他 Linux 请使用 --nft 生成规则")
-	}
-	section := "firewall." + ruleID(n.ID)
-	uci := func(args ...string) (string, error) {
-		data, err := exec.Command(uciPath, args...).Output()
-		return strings.TrimSpace(string(data)), err
-	}
-	if staged, e := uci("changes", "firewall"); e != nil || staged != "" {
-		return errors.New("请先处理已有的防火墙改动")
-	}
-	existing, err := uci("show", "firewall")
-	if err != nil {
-		return errors.New("无法读取防火墙配置")
-	}
-	// Use one named section. Never overwrite somebody else's rule.
-	found := strings.Contains("\n"+existing, "\n"+section+"=")
-	if remove {
-		name, e := uci("-q", "get", section+".name")
-		kind, _ := uci("-q", "get", section)
-		if e != nil || !found || kind != "redirect" || name != "GoHomeEasy-"+n.ID {
-			return errors.New("没有匹配的 GoHomeEasy 规则")
-		}
-		_, err = uci("delete", section)
-	} else {
-		if n.Target < 1024 || n.Target == 5000 || n.Target == 5001 {
-			return errors.New("自动配置需要独立的高位代理端口，请避开管理服务")
-		}
-		if found {
-			return errors.New("该节点已有规则，更新前请核对并用 --remove 删除旧规则")
-		}
-		_, err = uci("set", section+"=redirect")
-		for _, arg := range n.ruleOptions() {
-			if err != nil {
-				break
-			}
-			_, err = uci("set", section+"."+arg)
-		}
-	}
-	if err == nil {
-		if _, e := os.Stat("/sbin/fw4"); e == nil {
-			err = exec.Command("/sbin/fw4", "check").Run()
-		}
-	}
-	if err == nil {
-		_, err = uci("commit", "firewall")
-	}
-	if err != nil {
-		_, _ = uci("revert", section)
-		return errors.New("防火墙规则检查或保存失败，请检查配置")
-	}
-	if err = exec.Command(fwPath, "reload").Run(); err != nil {
-		return errors.New("已保存规则，但防火墙重新加载失败，请检查 OpenWrt 日志")
-	}
-	fmt.Println("OpenWrt 已重新加载防火墙，请检查规则并用手机流量验证。")
-	return nil
 }

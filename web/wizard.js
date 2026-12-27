@@ -11,6 +11,7 @@ function startWizard() {
   $("dashboard").hidden = true;
   $("wizard").hidden = false;
   $("wSource").value = config.box.source;
+  firewallOptions($("wForward"));
   selectProvider();
   goStep(!config.nodes.length ? 0 : latest.deployment.running ? 2 : 1);
 }
@@ -31,7 +32,12 @@ function goStep(i) {
   window.scrollTo(0,0);
 }
 function wizardStatus(s) {
+  const newlyAvailable=!latest?.firewall?.available && s.firewall?.available;
   latest = s;
+  if(newlyAvailable && step===0 && !$("wizard").hidden){
+    firewallOptions($("wForward"),$("wForward").value);
+    updateNodeForm();
+  }
   if ($("wizard").hidden) return;
   if (step===0 && config.nodes.length) return goStep(1);
   if (step!==0 && !config.nodes.length) return goStep(0);

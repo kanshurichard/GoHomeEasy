@@ -73,6 +73,12 @@ func run(path string, args []string) error {
 		return nil
 	}
 	cmd := args[0]
+	if cmd == "firewall-watch" || cmd == "firewall-clean" {
+		if path != routerConfig || len(args) != 1 {
+			return errors.New(usage)
+		}
+		return firewallWorker(cmd == "firewall-clean")
+	}
 	switch cmd {
 	case "web":
 		if len(args) != 2 {

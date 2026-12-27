@@ -60,7 +60,7 @@ async function refresh() {
     const edit = el("button","编辑"), del = el("button","删除","danger");
     edit.onclick = ()=>openEditor(n);
     del.onclick = action(async()=>{
-      if (!confirm("删除节点「"+n.name+"」并更新订阅？"+(n.bind && n.forward!=="upnp" ? " 请同时删除防火墙里的旧转发规则。" : ""))) return;
+      if (!confirm("删除节点「"+n.name+"」并更新订阅？"+(n.bind && !["upnp","openwrt"].includes(n.forward) ? " 请同时删除防火墙里的旧转发规则。" : ""))) return;
       await api("node/"+n.id,"DELETE");
       await refresh();
     });
@@ -84,6 +84,8 @@ async function statusUpdate() {
     const element = $("status-"+id);
     if (element) element.textContent = s;
   }
+  $("fwNote").hidden=!result.firewall?.note;
+  $("fwNote").textContent=result.firewall?.note || "";
   wizardStatus(result);
   $("boxStatus").textContent = result.singbox;
   $("platform").textContent = "自动识别的下载架构 · "+result.platform;
@@ -118,16 +120,23 @@ function openEditor(node) {
     if (fields.namedItem(key)) fields.namedItem(key).value = value;
   }
   if (node && node.uuid) fields.tls.value = String(!!node.tls);
+  firewallOptions(fields.forward,node?.forward ?? (node ? "" : undefined));
   adjust();
   dialog.showModal();
+}
+function firewallOptions(select, saved) {
+  const auto=select.querySelector('[value="openwrt"]');
+  auto.hidden=auto.disabled=!latest?.firewall?.available && saved!=="openwrt";
+  select.value=saved ?? (auto.disabled ? "" : "openwrt");
 }
 function forwardHint(mode,forward,port,target) {
   if (!port || !target || !["tcp","udp"].includes(mode)) return "请填写打洞端口和代理端口。";
   if (+port===+target) return "端口冲突。请给打洞选择另一个空闲端口，保留代理原端口。";
-  const rule = mode.toUpperCase()+" 外部 "+port+" → "+(forward ? (latest.lan_ip || "本机局域网 IP")+":" : "本机代理 ")+target;
-  const action = forward==="upnp" ? "保存后通过 UPnP 申请并续期 "+rule+"。" :
+  const rule = mode.toUpperCase()+" 外部 "+port+" → "+(["manual","upnp"].includes(forward) ? (latest.lan_ip || "本机局域网 IP")+":" : "本机代理 ")+target;
+  const action = forward==="openwrt" ? "保存后会在 OpenWrt 的 wan 区域自动配置 "+rule+"。修改端口、删除节点或卸载时会清理本程序创建且未被修改的规则。" :
+    forward==="upnp" ? "保存后通过 UPnP 申请并续期 "+rule+"。" :
     forward==="manual" ? "请固定 NAS 地址，在路由器设置 "+rule+"。旧的同端口规则需要更改。" :
-    "需在主路由器防火墙设置 "+rule+"。保存后按节点状态中的提示操作。";
+    "请确认主路由器已设置 "+rule+"。手动规则由你管理。";
   return action+"GoHomeEasy 只打洞，不转发流量。代理须启用认证，不能只监听 127.0.0.1。请勿转发管理或文件共享端口。";
 }
 function adjust() {
@@ -175,7 +184,7 @@ form.onsubmit = action(async()=>{
   await api("node","PUT",n);
   dialog.close();
   await refresh();
-  show("已保存节点");
+  show(n.forward==="openwrt" ? "节点已保存，正在核对防火墙规则，请查看节点状态" : "已保存节点");
 });
 $("syncForm").onsubmit = action(async()=>{
   if (!confirm("确认将可用节点和代理凭据发送至 "+$("url").value+" ？")) return;

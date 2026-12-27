@@ -80,3 +80,19 @@ jobs:
       - name: Verify both PowerShell commands without connecting to a router
         shell: powershell
         run: .\deploy\test-windows.ps1
+  openwrt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Run against official OpenWrt userspace in an isolated network
+        run: |
+          sh deploy/build.sh dist amd64
+          curl -fSL --retry 3 https://downloads.openwrt.org/releases/24.10.2/targets/x86/64/openwrt-24.10.2-x86-64-rootfs.tar.gz -o /tmp/rootfs.tar.gz
+          echo '5f3725bbeeb4fdfc1a0453de3b15b3f25ed15b5a56878429ea860fad1bf7e6b2  /tmp/rootfs.tar.gz' | sha256sum -c -
+          sudo unshare --mount --net --pid --fork sh deploy/test-openwrt.sh /tmp/rootfs.tar.gz

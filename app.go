@@ -204,6 +204,7 @@ type worker struct {
 	state  mapping
 }
 type App struct {
+	firewall                    firewallStatus
 	web                         webInfo
 	deployment                  deploymentStatus
 	boxWake, boxUpdate, boxDone chan struct{}
@@ -222,9 +223,13 @@ type App struct {
 
 func newApp(ctx context.Context, path string, c Config) *App {
 	a := &App{boxWake: make(chan struct{}, 1), boxUpdate: make(chan struct{}, 1), boxDone: make(chan struct{}), ctx: ctx, path: path, cfg: c, jobs: map[string]*worker{}, wake: make(chan struct{}, 1), rev: token()}
+	if path == routerConfig {
+		a.firewall = readFWStatus()
+	}
 	a.Lock()
 	a.reconcile()
 	a.Unlock()
+	go a.monitorFirewall()
 	go a.uploader()
 	go a.manageBox()
 	return a
@@ -319,7 +324,7 @@ func (a *App) active() []Node {
 	nodes := []Node{}
 	ready := a.boxReady()
 	for _, n := range a.cfg.Nodes {
-		if n.Managed && !ready {
+		if !a.firewall.allows(n) || n.Managed && !ready {
 			continue
 		}
 		n.Managed = false

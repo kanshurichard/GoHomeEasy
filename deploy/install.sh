@@ -37,22 +37,44 @@ fi
 if [ "${GHE_MANAGE_LAN:-0}" = 1 ]; then
     "$bin" web setup || echo "局域网管理暂未开启。"
 fi
+create_user=0
 if ! id gohomeeasy >/dev/null 2>&1; then
+    create_user=1
     if command -v useradd >/dev/null; then
         useradd -r -M -d /nonexistent -s /bin/false gohomeeasy
+    elif [ "$service" = procd ] && [ -f /lib/functions.sh ] && grep -q '^user_add()' /lib/functions.sh && grep -q '^group_add_next()' /lib/functions.sh; then
+        (
+            set +u
+            . /lib/functions.sh
+            gid=$(group_add_next gohomeeasy)
+            [ -n "$gid" ] && [ "$gid" != 0 ] || exit 1
+            user_add gohomeeasy "" "$gid" gohomeeasy /nonexistent /bin/false
+        )
     elif command -v adduser >/dev/null && [ "$service" = procd ]; then
         adduser -S -D -H -s /bin/false gohomeeasy
     fi
 fi
 if id gohomeeasy >/dev/null 2>&1; then
+    [ "$(id -u gohomeeasy)" != 0 ] || { echo "Refusing a privileged service account." >&2; exit 1; }
     chown -h gohomeeasy /etc/gohomeeasy /etc/gohomeeasy/config.json
+    # Upgrades from a root-only installation need the existing TLS key and core.
+    if [ "$service" = procd ] && [ "$create_user" = 1 ]; then
+        core=/etc/gohomeeasy/sing-box
+        if [ -d "$core" ] && [ ! -L "$core" ]; then
+            for item in "$core"/current "$core"/sing-box-*; do
+                if [ -f "$item" ] && [ ! -L "$item" ]; then chown -h gohomeeasy "$item"; fi
+            done
+            chown -h gohomeeasy "$core"
+        fi
+        for item in /etc/gohomeeasy/config.json.https.pem /etc/gohomeeasy/*.crt /etc/gohomeeasy/*.key; do
+            if [ -f "$item" ] && [ ! -L "$item" ]; then chown -h gohomeeasy "$item"; fi
+        done
+    fi
     if [ -e /etc/gohomeeasy/config.json.lock ]; then
         chown -h gohomeeasy /etc/gohomeeasy/config.json.lock
     fi
-elif [ "$service" = systemd ]; then
-    echo "Create the system user gohomeeasy and rerun." >&2; exit 1
 else
-    echo "Warning: no useradd/adduser. procd will run as root." >&2
+    echo "请先创建无登录权限的 gohomeeasy 系统账号，再重新安装。" >&2; exit 1
 fi
 if [ "$service" = procd ]; then
     cp openwrt.init /etc/init.d/gohomeeasy

@@ -147,11 +147,11 @@ func (n *Node) validate() error {
 		n.SNI = ""
 	}
 	if n.Forward != "" {
-		if (n.Forward != "manual" && n.Forward != "upnp") || (n.Mode != "tcp" && n.Mode != "udp") {
-			return errors.New("NAS 端口转发仅适用于内置 TCP 或 UDP 穿透")
+		if (n.Forward != "manual" && n.Forward != "upnp" && n.Forward != "openwrt") || (n.Mode != "tcp" && n.Mode != "udp") {
+			return errors.New("端口转发仅适用于内置 TCP 或 UDP 穿透")
 		}
-		if n.Target < 1024 || n.Target == 5000 || n.Target == 5001 {
-			return errors.New("请使用独立的代理端口（≥ 1024），避开 NAS 管理端口 5000/5001")
+		if n.Target < 1024 || n.Target == 5000 || n.Target == 5001 || n.Bind == 5000 || n.Bind == 5001 {
+			return errors.New("请使用独立的高位端口，避开 NAS 管理端口 5000/5001")
 		}
 	}
 	switch n.Mode {
