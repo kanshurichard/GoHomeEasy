@@ -4,9 +4,72 @@
 
 默认方案用 **Shadowsocks（SS）通过 IPv4 和 TCP 直连**，可以避开针对 UDP 的限速，不要求外面的网络支持 IPv6。打洞成功后，照片、视频和文件直接从家里传到你的设备，云端只负责更新订阅。
 
-[English](README.md) · [安装步骤](#安装到路由器) · [详细设置和旧版迁移](docs/REFERENCE_CN.md) · [交给 AI 助手部署](AGENTS.md)
+[English](README.md) · [一键安装](#一键安装) · [详细设置和旧版迁移](docs/REFERENCE_CN.md) · [交给 AI 助手部署](AGENTS.md)
 
 > **家里已经有公网 IPv4？** 只要外网能连入一个固定端口，用路由器的动态域名（DDNS）跟踪变化的 IP，再把这个端口指向有身份验证的 VPN 或代理服务，就能连回家，**无需安装 GoHomeEasy**。如果公网 IP 固定，连 DDNS 也可以省掉。不要直接开放 NAS 或路由器的管理页面。
+
+## 一键安装
+
+在家里连上 Wi-Fi，**展开你手边的设备，复制其中一条命令**。优先用 GitHub，路由器连不上时改用国内镜像。两条线路都会校验下载内容，按路由器架构自动选包。再次运行同一条命令即可选择升级。
+
+在电脑上执行时，按提示输入路由器 IP（例如 `192.168.1.1`），核对 SSH 指纹，再输入 root 密码。程序安装在路由器上。Mac 和 Windows 需要 OpenSSH 客户端。
+
+<!-- install:start -->
+
+<details>
+<summary><strong>路由器 · OpenWrt / Linux（root）</strong></summary>
+
+**GitHub**
+
+```sh
+(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)
+```
+
+**国内镜像 · ghproxy.net**
+
+```sh
+(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f --cn)
+```
+
+</details>
+
+<details>
+<summary><strong>Mac · 终端</strong></summary>
+
+**GitHub**
+
+```sh
+printf "路由器 IP > "; read -r hostIP && ssh -t "root@$hostIP" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)'
+```
+
+**国内镜像 · ghproxy.net**
+
+```sh
+printf "路由器 IP > "; read -r hostIP && ssh -t "root@$hostIP" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f --cn)'
+```
+
+</details>
+
+<details>
+<summary><strong>Windows · PowerShell</strong></summary>
+
+**GitHub**
+
+```powershell
+ssh -t ("root@" + (Read-Host "路由器 IP")) '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)'
+```
+
+**国内镜像 · ghproxy.net**
+
+```powershell
+ssh -t ("root@" + (Read-Host "路由器 IP")) '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f --cn)'
+```
+
+</details>
+
+<!-- install:end -->
+
+安装完成会自动进入配置向导。如果两条线路都无法下载，请使用下方的离线安装方法。
 
 ## 没有公网 IP，为什么还能直连？
 
@@ -42,16 +105,7 @@
 
 先在家里连上 Wi-Fi，确认能打开 NAS，记下它的地址。准备一台可以通过 SSH 登录的 OpenWrt 或 Linux 设备。登录账户需要 root 权限。新装 sing-box 建议留出 250 MiB 空间，空间不足时优先沿用已有代理。
 
-**联网一键安装**　打开[路由器、Mac 和 Windows 的六条命令](INSTALL.md)，只复制其中一条。Mac 用终端，Windows 用 PowerShell，按提示输入路由器 IP。两个版本都会把程序装到家里的路由器。路由器能连 GitHub 就用官方源，连不上就选国内镜像。请从可信来源取得完整命令，命令会先校验脚本再执行。
-
-| 下载线路 | 脚本地址（对应版本发布后生效） |
-| --- | --- |
-| GitHub | [官方安装脚本](https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh) |
-| 国内镜像 | [ghproxy.net 第三方加速](https://ghproxy.net/https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh) |
-
-若校验不通过，先检查[对应版本发布页](https://github.com/kanshurichard/GoHomeEasy/releases)的完整命令。未发布或两条线路都无法访问时，使用下方离线安装。
-
-**离线安装。** 解压完整的安装包，在 Mac 或 Linux 终端进入解压出的 Linux 目录，执行下面一行。把地址改成你平时登录路由器用的地址。
+**离线安装**　如果路由器无法访问两个下载源，解压完整的安装包，在 Mac 或 Linux 终端进入解压出的 Linux 目录，执行下面一行。把地址改成你平时登录路由器用的地址。
 
 ```sh
 sh install-router.sh root@192.168.1.1

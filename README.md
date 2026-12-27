@@ -8,6 +8,69 @@ The default **Shadowsocks (SS) connection uses TCP over IPv4**. It avoids UDP-sp
 
 > **Already have a public IPv4 address and a reachable fixed port?** You can skip GoHomeEasy. Use dynamic DNS (DDNS) to track IP changes and point the port at an authenticated VPN or proxy. With a static public IP, even DDNS is optional. Keep NAS and router management pages private.
 
+## One-line installation
+
+Connect to your home network. **Expand the device you are using and copy one command.** Start with GitHub. If your router cannot reach it, try the third-party mirror. Both paths verify the downloads and select the package for your router. Run the same command again to upgrade.
+
+On a Mac or Windows PC with OpenSSH, enter the router IP when prompted, verify its SSH fingerprint, then enter the root password. The software runs on your router.
+
+<!-- install:start -->
+
+<details>
+<summary><strong>Router · OpenWrt / Linux (root)</strong></summary>
+
+**GitHub**
+
+```sh
+(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)
+```
+
+**China mirror · ghproxy.net**
+
+```sh
+(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f --cn)
+```
+
+</details>
+
+<details>
+<summary><strong>Mac · Terminal</strong></summary>
+
+**GitHub**
+
+```sh
+printf "Router IP > "; read -r hostIP && ssh -t "root@$hostIP" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)'
+```
+
+**China mirror · ghproxy.net**
+
+```sh
+printf "Router IP > "; read -r hostIP && ssh -t "root@$hostIP" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f --cn)'
+```
+
+</details>
+
+<details>
+<summary><strong>Windows · PowerShell</strong></summary>
+
+**GitHub**
+
+```powershell
+ssh -t ("root@" + (Read-Host "Router IP")) '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)'
+```
+
+**China mirror · ghproxy.net**
+
+```powershell
+ssh -t ("root@" + (Read-Host "Router IP")) '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f --cn)'
+```
+
+</details>
+
+<!-- install:end -->
+
+The setup wizard opens after installation. If neither source is reachable, follow the offline steps below.
+
 ## Can my home connection work?
 
 The router makes an outbound connection to establish an external address and port, a technique called hole punching. If either changes, GoHomeEasy updates the subscription. Refresh it on your phone to find the new address.
@@ -35,7 +98,7 @@ Choose just one provider. Both supply an HTTPS address without requiring your ow
 ## Start at home
 
 1. Check that the NAS opens over home Wi-Fi and note its LAN address. You need root SSH access to a Linux or OpenWrt device at home. Budget about 250 MiB free for managed sing-box and updates.
-2. After release, [choose a one-line command for a router, macOS Terminal or Windows PowerShell](INSTALL.md). Select GitHub or the third-party ghproxy.net mirror. Each command verifies the script before running it on the router. Use the [release notes](https://github.com/kanshurichard/GoHomeEasy/releases) for the exact build. For offline installation, extract the complete Linux kit. From its Linux folder on a Mac or Linux computer run the command below, replacing the router address. This detects the router architecture, copies the matching package via SSH, verifies its digest, starts the service and opens the Chinese first-run wizard.
+2. For offline installation, extract the complete Linux kit. From its Linux folder on a Mac or Linux computer run the command below, replacing the router address. This detects the router architecture, copies the matching package via SSH, verifies its digest, starts the service and opens the Chinese first-run wizard.
 
 ```sh
 sh install-router.sh root@192.168.1.1

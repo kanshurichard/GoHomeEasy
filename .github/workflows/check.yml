@@ -29,3 +29,15 @@ jobs:
           sleep 1
           echo '{"id":"home","ip":"example.org","port":8000,"password":"test"}' | ./gohomeeasy -config test.json put
           ./gohomeeasy -config test.json status | grep example.org
+      - name: Check version-independent commands
+        run: |
+          sh deploy/update-guides.sh --check
+          sh deploy/test-commands.sh
+      - name: Install on the disposable Ubuntu runner
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/router-backend'
+        run: |
+          sudo sh dist/install-linux.sh --no-menu
+          sudo systemctl is-active gohomeeasy
+          sudo /usr/local/bin/gohomeeasy status
+          sudo sh dist/install-linux.sh --no-menu
+          sudo systemctl is-active gohomeeasy

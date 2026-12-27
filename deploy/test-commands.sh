@@ -12,8 +12,8 @@ SH
 cat > "$tmp/curl" <<'SH'
 #!/bin/sh
 case $4 in
-    https://ghproxy.net/https://github.com/*) echo --cn ;;
-    https://github.com/*) echo github ;;
+    https://ghproxy.net/https://raw.githubusercontent.com/*) echo --cn ;;
+    https://raw.githubusercontent.com/*) echo github ;;
     *) exit 1 ;;
 esac >> "$GHE_TMP/source"
 cp "$GHE_TMP/install.sh" "$3"
@@ -25,7 +25,7 @@ sh -c "$3"
 SH
 chmod +x "$tmp/ssh" "$tmp/curl"
 export PATH="$tmp:$PATH"
-sh deploy/commands.sh "$tmp" v1.0 > "$tmp/commands"
+sh deploy/commands.sh "$tmp/install.sh" cn > "$tmp/commands"
 grep '^(' "$tmp/commands" > "$tmp/router"
 grep '^printf ' "$tmp/commands" > "$tmp/mac"
 grep '^ssh -t ' "$tmp/commands" | cut -d "'" -f2 > "$tmp/windows-remote"

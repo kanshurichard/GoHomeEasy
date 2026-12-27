@@ -1,56 +1,56 @@
-# GoHomeEasy v2.0.0-beta.1 · 一键安装
+# GoHomeEasy · 一键安装
 
-在家中网络里，按设备选一条命令，完整复制到终端执行。程序安装在家中的 OpenWrt 或 Linux 设备上。电脑通过 SSH 远程安装，输入路由器地址（例如 192.168.1.1），核对首次连接的设备指纹，按提示输入 root 密码。Windows 请用 PowerShell，电脑需有 OpenSSH 客户端。
+在家中网络按设备展开一项，复制一条命令。Mac 和 Windows 需要 OpenSSH，输入家里路由器的 IP 并核对 SSH 指纹。优先使用 GitHub，连不上时可选第三方国内镜像。升级时再次运行同一条命令，选择升级或修复。
 
-优先选 GitHub。路由器连不上 GitHub 时改用国内加速镜像 ghproxy.net（第三方）。两条线路都由路由器下载，先核对安装脚本的 SHA-256，再按路由器架构下载并校验安装包。请从可信的项目发布页获取完整命令。地址在对应版本发布后生效。
-
-## 路由器 · OpenWrt / Linux（root）
-
-**GitHub**
-
-```sh
-(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 0c812e015b59331eaf45c9b76b0a340182fc8adbae5d23fce4a59c082efaa6c9\ \ $f | sha256sum -c - && sh $f)
-```
-
-**国内镜像**
-
-```sh
-(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 0c812e015b59331eaf45c9b76b0a340182fc8adbae5d23fce4a59c082efaa6c9\ \ $f | sha256sum -c - && sh $f --cn)
-```
-
-## Mac · 终端
+<details>
+<summary><strong>路由器 · OpenWrt / Linux（root）</strong></summary>
 
 **GitHub**
 
 ```sh
-printf "路由器 IP > "; read -r hostIP && ssh -t "root@$hostIP" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 0c812e015b59331eaf45c9b76b0a340182fc8adbae5d23fce4a59c082efaa6c9\ \ $f | sha256sum -c - && sh $f)'
+(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)
 ```
 
-**国内镜像**
+**国内镜像 · ghproxy.net**
 
 ```sh
-printf "路由器 IP > "; read -r hostIP && ssh -t "root@$hostIP" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 0c812e015b59331eaf45c9b76b0a340182fc8adbae5d23fce4a59c082efaa6c9\ \ $f | sha256sum -c - && sh $f --cn)'
+(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f --cn)
 ```
 
-## Windows · PowerShell
+</details>
+
+<details>
+<summary><strong>Mac · 终端</strong></summary>
+
+**GitHub**
+
+```sh
+printf "路由器 IP > "; read -r hostIP && ssh -t "root@$hostIP" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)'
+```
+
+**国内镜像 · ghproxy.net**
+
+```sh
+printf "路由器 IP > "; read -r hostIP && ssh -t "root@$hostIP" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f --cn)'
+```
+
+</details>
+
+<details>
+<summary><strong>Windows · PowerShell</strong></summary>
 
 **GitHub**
 
 ```powershell
-ssh -t ("root@" + (Read-Host "路由器 IP")) '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 0c812e015b59331eaf45c9b76b0a340182fc8adbae5d23fce4a59c082efaa6c9\ \ $f | sha256sum -c - && sh $f)'
+ssh -t ("root@" + (Read-Host "路由器 IP")) '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)'
 ```
 
-**国内镜像**
+**国内镜像 · ghproxy.net**
 
 ```powershell
-ssh -t ("root@" + (Read-Host "路由器 IP")) '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 0c812e015b59331eaf45c9b76b0a340182fc8adbae5d23fce4a59c082efaa6c9\ \ $f | sha256sum -c - && sh $f --cn)'
+ssh -t ("root@" + (Read-Host "路由器 IP")) '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f --cn)'
 ```
 
-安装完成后会进入首次配置向导。以后在路由器运行 gohomeeasy 打开菜单，gohomeeasy wizard 继续向导。
-如果路由器无法访问两个下载源，可在 Mac 或 Linux 电脑解压完整离线包，进入 Linux 目录，运行 sh install-router.sh。
+</details>
 
-GitHub 脚本地址　https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh
-
-国内镜像脚本地址　https://ghproxy.net/https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh
-
-当前安装脚本 SHA-256　0c812e015b59331eaf45c9b76b0a340182fc8adbae5d23fce4a59c082efaa6c9
+安装后会自动进入首次配置向导。以后运行 `gohomeeasy` 打开菜单。两条线路都无法访问时，在电脑的离线包 Linux 目录中运行 `sh install-router.sh`。

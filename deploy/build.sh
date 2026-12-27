@@ -25,11 +25,7 @@ for arch do
     mkdir "$tmp/$name"
     go build -buildvcs=false -trimpath -ldflags="-s -w -X main.version=$release" -o "$tmp/$name/gohomeeasy" .
     cp deploy/install.sh deploy/openwrt.init deploy/gohomeeasy.service LICENSE "$tmp/$name/"
-    # The command pins this archive's digest; link to release notes inside
-    # the archive to avoid embedding a circular dependency.
-    for guide in README*.md; do
-        sed "s|(INSTALL.md)|(https://github.com/kanshurichard/GoHomeEasy/releases/tag/$release)|g;s|/download/v2.0.0-beta.1/|/download/$release/|g" "$guide" > "$tmp/$name/$guide"
-    done
+    cp README*.md "$tmp/$name/"
     cp "$(go list -m -f '{{.Dir}}' golang.org/x/sys)/LICENSE" "$tmp/$name/LICENSE-x-sys"
     cp "$(go list -m -f '{{.Dir}}' golang.org/x/term)/LICENSE" "$tmp/$name/LICENSE-x-term"
     cp "$(go list -m -f '{{.Dir}}' github.com/skip2/go-qrcode)/LICENSE" "$tmp/$name/LICENSE-qrcode"

@@ -1,55 +1,39 @@
 #!/bin/sh
-# Generate copyable commands for this exact build. Both paths pin the installer
-# before it runs; the installer embeds the digest of each Linux archive.
+# Commands are independent of package versions. Only a bootstrap code change
+# requires refreshing the checksum printed in the docs.
 set -eu
-out=$1
-tag=$2
-base="https://github.com/kanshurichard/GoHomeEasy/releases/download/$tag/install.sh"
+entry=${1:-deploy/entry.sh}
+base=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh
 if command -v sha256sum >/dev/null; then
-    digest=$(sha256sum "$out/install.sh" | awk '{print $1}')
+    digest=$(sha256sum "$entry" | awk '{print $1}')
 else
-    digest=$(shasum -a 256 "$out/install.sh" | awk '{print $1}')
+    digest=$(shasum -a 256 "$entry" | awk '{print $1}')
 fi
-cat <<END
-# GoHomeEasy $tag · 一键安装
-
-在家中网络里，按设备选一条命令，完整复制到终端执行。程序安装在家中的 OpenWrt 或 Linux 设备上。电脑通过 SSH 远程安装，输入路由器地址（例如 192.168.1.1），核对首次连接的设备指纹，按提示输入 root 密码。Windows 请用 PowerShell，电脑需有 OpenSSH 客户端。
-
-优先选 GitHub。路由器连不上 GitHub 时改用国内加速镜像 ghproxy.net（第三方）。两条线路都由路由器下载，先核对安装脚本的 SHA-256，再按路由器架构下载并校验安装包。请从可信的项目发布页获取完整命令。地址在对应版本发布后生效。
-
-END
+case "${2:-cn}" in
+    cn) router='路由器 · OpenWrt / Linux（root）'; mac='Mac · 终端'; ip='路由器 IP'; mirror='国内镜像 · ghproxy.net' ;;
+    en) router='Router · OpenWrt / Linux (root)'; mac='Mac · Terminal'; ip='Router IP'; mirror='China mirror · ghproxy.net' ;;
+    *) exit 1 ;;
+esac
 for platform in router mac windows; do
     case $platform in
-        router) echo '## 路由器 · OpenWrt / Linux（root）' ;;
-        mac) echo '## Mac · 终端' ;;
-        windows) echo '## Windows · PowerShell' ;;
+        router) label=$router ;;
+        mac) label=$mac ;;
+        windows) label='Windows · PowerShell' ;;
     esac
+    printf '<details>\n<summary><strong>%s</strong></summary>\n' "$label"
     for source in github cn; do
         case $source in
             github) url=$base; flag=; title=GitHub ;;
-            cn) url=https://ghproxy.net/$base; flag=' --cn'; title=国内镜像 ;;
+            cn) url=https://ghproxy.net/$base; flag=' --cn'; title=$mirror ;;
         esac
-        # Avoid nested quotes so OpenSSH receives the same command from both shells.
         remote='(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u='$url'; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo '$digest'\ \ $f | sha256sum -c - && sh $f'$flag')'
-        echo
-        echo "**$title**"
-        echo
+        printf '\n**%s**\n\n' "$title"
         case $platform in
             router) echo '```sh'; printf '%s\n' "$remote" ;;
-            mac) echo '```sh'; printf '%s %s\n' 'printf "路由器 IP > "; read -r hostIP && ssh -t "root@$hostIP"' "'$remote'" ;;
-            windows) echo '```powershell'; printf '%s\n' "ssh -t (\"root@\" + (Read-Host \"路由器 IP\")) '$remote'" ;;
+            mac) echo '```sh'; printf '%s %s\n' 'printf "'"$ip"' > "; read -r hostIP && ssh -t "root@$hostIP"' "'$remote'" ;;
+            windows) echo '```powershell'; printf '%s\n' "ssh -t (\"root@\" + (Read-Host \"$ip\")) '$remote'" ;;
         esac
         echo '```'
     done
-    echo
+    printf '\n</details>\n\n'
 done
-cat <<END
-安装完成后会进入首次配置向导。以后在路由器运行 gohomeeasy 打开菜单，gohomeeasy wizard 继续向导。
-如果路由器无法访问两个下载源，可在 Mac 或 Linux 电脑解压完整离线包，进入 Linux 目录，运行 sh install-router.sh。
-
-GitHub 脚本地址　$base
-
-国内镜像脚本地址　https://ghproxy.net/$base
-
-当前安装脚本 SHA-256　$digest
-END

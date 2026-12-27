@@ -13,8 +13,9 @@ sh deploy/release.sh v2.0.0-beta.1
 | install-router.sh | 在 Mac 或 Linux 电脑上运行，通过 SSH 给路由器安装 |
 | install-linux.sh | 在目标机本地安装。配合同目录的架构压缩包使用 |
 | install.sh | 联网引导脚本。待对应版本发布后，自动下载目标机需要的压缩包 |
-| INSTALL.md、INSTALL.txt | 同一份命令，按路由器、Mac、Windows 和下载源区分。每次构建后重新生成 |
+| INSTALL.md、INSTALL.txt | 与中英文首页共用固定入口，按设备和下载源区分 |
 | SHA256SUMS | 软件包校验清单 |
+| channel.txt | 该版本的标签和联网安装脚本摘要，发布后用来切换安装版本 |
 
 ## 以后确实要公开发布时
 
@@ -24,6 +25,12 @@ sh deploy/release.sh v2.0.0-beta.1
 sh deploy/release.sh v2.0.0-beta.1 --publish
 ```
 
-每次公开发布使用新标签。发布完成后，先在干净的 Linux 测试机运行 `sh install.sh --verify` 校验对应的在线包，再测试全新安装和升级。网络安装入口要求 HTTPS 根证书正常，请勿关闭证书校验。国内镜像同时下载脚本和安装包。请从可信的 Release 说明复制整条命令。命令中固定该次构建的脚本摘要，脚本内固定各架构的安装包摘要。不同 Go 工具链或源码可能生成不同结果，以当次 Release 页面为准。仓库首页用的 INSTALL.md 可以在本地打包后从 dist 对应版本复制到仓库根目录，再提交。
+## 让首页命令指向新版本
+
+1. 每次公开发布使用新标签。先核对 GitHub 预发布版中的安装包及 `install.sh`，用 `sh install.sh --verify` 在 Linux 上测试远端下载。不要覆盖历史版本。
+2. 在 `feature/router-backend` 分支，将对应构建的 `dist/版本号/channel.txt` 复制到 `deploy/channel.txt`，检查标签和摘要与远端一致后提交并推送。程序随后从这个文件读取版本号。缓存刷新后，新安装与升级都会使用新包。需要回退时可以恢复上一份有效的 channel.txt。
+3. 用路由器、Mac 或 Windows 的首页命令进行验证。安装入口依赖 `feature/router-backend` 分支，请保留该分支。如果以后切换分支名称或修改入口脚本，运行 `sh deploy/update-guides.sh` 同步首页和 INSTALL.md。常规版本升级无需修改命令。
+
+命令固定校验 `deploy/entry.sh`。官方入口通过 GitHub 获取版本和校验值。国内镜像入口从独立的 jsDelivr 节点获取版本信息，失败时尝试 GitHub。随后校验该版本的安装脚本和对应架构的安装包。不要关闭 TLS 校验。
 
 若上传过程中断，请先检查远端标签和发布状态，避免覆盖既有版本。不要因重试删除已公开的发布。

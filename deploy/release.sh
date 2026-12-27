@@ -22,12 +22,15 @@ mkdir -p "$out"
 GHE_VERSION="$tag" sh deploy/build.sh "$out"
 sh deploy/test-install.sh "$out"
 sh deploy/test-commands.sh
-for guide in README*.md; do
-    sed "s|/download/v2.0.0-beta.1/|/download/$tag/|g" "$guide" > "$out/$guide"
-done
-cp GoHomeEasy_*.js "$out/"
-sh deploy/commands.sh "$out" "$tag" > "$out/INSTALL.md"
-cp "$out/INSTALL.md" "$out/INSTALL.txt"
+sh deploy/update-guides.sh --check
+cp INSTALL.md "$out/INSTALL.md"
+cp INSTALL.md "$out/INSTALL.txt"
+if command -v sha256sum >/dev/null; then
+    digest=$(sha256sum "$out/install.sh" | awk '{print $1}')
+else
+    digest=$(shasum -a 256 "$out/install.sh" | awk '{print $1}')
+fi
+printf '%s %s\n' "$tag" "$digest" > "$out/channel.txt"
 if [ "$mode" = --local ]; then
     echo "仅生成本地文件 ${out}，未上传。"
     exit 0
@@ -39,3 +42,4 @@ gh release create "$tag" --repo "$repo" --verify-tag --prerelease \
     --title "GoHomeEasy $tag" --notes-file "$out/INSTALL.txt" \
     "$out"/install*.sh "$out"/gohomeeasy-linux-*.tar.gz "$out"/SHA256SUMS \
     "$out"/README*.md "$out"/GoHomeEasy_*.js "$out"/INSTALL.md "$out"/docs/GoHomeEasy-AWS.json
+echo "预发布完成。验证远端 install.sh 后，将 $out/channel.txt 同步到 feature/router-backend 分支的 deploy/channel.txt 即可切换版本。"
