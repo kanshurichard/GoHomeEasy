@@ -56,6 +56,21 @@ The test covers IPv4 UDP on the current path. It follows [RFC 5780 section 4](ht
 
 For built-in STUN select tcp or udp, a server supporting that transport, a unique external listening port and an authenticated local proxy port. The relay listens on all IPv4 interfaces and forwards to 127.0.0.1. Only allow the necessary traffic in your firewall. Never point it at administrative services or a proxy that trusts localhost without authentication. Bindings refresh every 20 seconds. No TURN relay is included. A mapping alone does not prove inbound connectivity.
 
+### NAS and other LAN hosts
+
+Leave `forward` unset on the main router. On a NAS, set it per TCP or UDP STUN node. For example, a new managed SS node with manual forwarding can be created with an unused ID.
+
+```sh
+gohomeeasy put <<'JSON'
+{"id":"nas1","name":"Home NAS","managed":true,"type":"ss","mode":"tcp","forward":"manual","bind":18001,"target":28001,"stun":"stun.nextcloud.com:3478"}
+JSON
+gohomeeasy status
+```
+
+- With `manual`, first forward the same protocol and port (TCP 18001 to NAS TCP 18001 here). Use `bind`, never `target`. The app cannot create, verify or remove manual rules.
+- With `upnp`, discovery is limited to the local private IPv4 default gateway on Linux. Only that gateway’s IGD advertisements and HTTP control URLs are accepted. The service requests a 600-second lease and renews at most 120 seconds apart. Conflicts, permanent-only mappings or unverified rules keep the node out of the subscription. Normal shutdown attempts to remove owned entries. After a power failure, allow the lease to expire.
+- Confirm the suggested `lan_ip` from status on multi-interface or VPN hosts. A bridged VM should have its own LAN address. Port forwarding on one router cannot remove upstream NAT4. Use only one reporting device per cloud endpoint. Remove stale manual rules when retiring nodes and leave DMZ disabled.
+
 ## Nodes and CLI
 
 Use a running daemon for these commands. Supply secrets through stdin or private files. A put replaces one node by ID. Use keys to view credentials. Rotate admin, read or write separately and update affected clients.

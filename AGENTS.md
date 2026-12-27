@@ -6,12 +6,13 @@
 
 - 已有可用 Lucky 和代理时保留现状。只需云端订阅时可沿用原有 Lucky Webhook，无需改变路由器。
 - 没有公网地址和域名，且没有代理时优先用托管 SS、自动生成密码和 TCP 穿透。已有 Lucky 时用 lucky 模式。不要默认开启需要证书的协议。
+- 目标为 NAS 或内网 Linux 时使用其 SSH 地址，不能默认使用网关。无需路由器 SSH。普通管理员在目标设备按系统支持的方式提权，不能用 root 远程登录时不要让用户启用它。确保设备有独立的局域网 IP，系统安装支持 systemd 或 procd。
 - 系统安装需要 root 和 SSH。使用已信任的 SSH 主机密钥。不要为了自动化关闭主机密钥校验或证书校验。
 - 部署路由器、开通可能计费的云资源、更新 GitHub 发布是不同操作。按用户授权分别执行。默认只执行本地构建，不发布。不要把其他任务里的 IP、凭据或权限带入当前任务。
 
 ## 2. 只读检查与备份
 
-在管理电脑上设置目标。以下 shell 示例都假设当前目录为完整的 Linux 安装包目录。只有源码时从仓库执行 `sh deploy/release.sh`，然后进入 `dist/v2.0.0-beta.2`。本地构建需要 Go 1.23+、Node 24 和常规 Unix 工具。
+在管理电脑上设置目标。以下 shell 示例都假设当前目录为完整的 Linux 安装包目录。只有源码时从仓库执行 `sh deploy/release.sh`，然后进入 `dist/v2.0.0-beta.3`。本地构建需要 Go 1.23+、Node 24 和常规 Unix 工具。
 
 ```sh
 target=root@192.168.1.1
@@ -60,6 +61,8 @@ ssh "$target" 'gohomeeasy put' <<'JSON'
 JSON
 ```
 
+**A 的 NAS 变体**　先确认用户选择的转发方式。经同意后在 A 的节点 JSON 中加入 `"forward":"upnp"` 或 `"forward":"manual"`，省略字段沿用主路由器模式。只用于 tcp 或 udp。不要通过脚本开启路由器 UPnP。读取 `gohomeeasy status` 的 lan_ip 并与目标地址核对，手动模式请用户在家庭路由器转发同协议的 WAN bind 到 NAS 的同一 bind（例如 TCP 18001 → 192.168.50.20:18001），不要映射 target。自动模式验证 UPnP 已确认，失败时告知用户原因，再由用户选择是否改为手动。两种模式都以手机外网测试为准。撤销时提醒清理手动规则。
+
 **B　已有 Lucky，没有代理**
 
 ```sh
@@ -98,4 +101,4 @@ JSON
 
 ## 开发与发布
 
-源码检查用 `go vet ./...`、`go test -race ./...`、`node cloud/build.mjs --check`、`node --test cloud/test.mjs`。修改 cloud 脚本后用 `node cloud/build.mjs` 生成四个入口。离线包和联网引导脚本由 `sh deploy/release.sh` 生成。执行 `sh deploy/test-install.sh dist/v2.0.0-beta.2` 用模拟 SSH 和下载器验证选包和损坏拒绝。不要将未发布的下载地址当作可用链接。只有明确授权后才可使用发布参数，详见 [发布说明](docs/RELEASE.md)。
+源码检查用 `go vet ./...`、`go test -race ./...`、`node cloud/build.mjs --check`、`node --test cloud/test.mjs`。修改 cloud 脚本后用 `node cloud/build.mjs` 生成四个入口。离线包和联网引导脚本由 `sh deploy/release.sh` 生成。执行 `sh deploy/test-install.sh dist/v2.0.0-beta.3` 用模拟 SSH 和下载器验证选包和损坏拒绝。不要将未发布的下载地址当作可用链接。只有明确授权后才可使用发布参数，详见 [发布说明](docs/RELEASE.md)。

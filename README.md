@@ -18,28 +18,30 @@ If your assistant can run commands on your computer, copy the message below. Hav
 Help me install GoHomeEasy so I can access my home NAS while away.
 Read AGENTS.md in the installation kit or use this deployment guide:
 https://github.com/kanshurichard/GoHomeEasy/blob/feature/router-backend/AGENTS.md
-Confirm the router address and SSH access with me first.
+Confirm the installation device, IP and SSH access with me first.
+For a NAS, ask whether I want UPnP or manual forwarding before setting up a rule.
 Check free space and preserve my existing settings. If I have no proxy, use managed SS.
 Show me how to connect and test from my phone. Keep passwords, keys and subscription URLs out of chat.
 ```
 
-> **You need root SSH access to your router before installation.** Whether you use an AI assistant or run the script yourself, make sure you can sign in as `root` over SSH from your home network. Access to the router’s web interface alone does not establish SSH access.
+> **Obtain SSH access to the installation device before running a script.** Web access alone is insufficient. Use an existing SSH key or enter passwords locally. Keep credentials out of chat and SSH off the public internet.
 >
-> If you lack access, check the router’s SSH settings or contact its administrator. Enter passwords only in your local terminal or use an existing SSH key. Keep passwords and private keys out of chat and keep SSH off the public internet.
+> - **Router** — You need root SSH access to the router, typically running OpenWrt.
+> - **NAS or home Linux server** — You need SSH and root or sudo privileges on that machine. No router SSH access is required. Your router must allow UPnP from that device or let you add a forwarding rule in its web interface.
 
 ### Install it yourself
 
-Connect to your home network. **Expand the device you are using and copy one command.** Start with GitHub. If your router cannot reach it, try the third-party mirror. Both paths verify the downloads and select the package for your router. Run the same command again to upgrade.
+Connect to your home network and choose one always-on device. The installer supports Linux with systemd and system user management tools, or OpenWrt with procd. On a restricted NAS, consider a bridged Linux VM with its own LAN IP.
 
-**Paste the command as-is** in macOS Terminal or Windows PowerShell with OpenSSH installed. The software runs on your router.
+- **Already connected over SSH** — Expand the first option. If you signed in as an administrator on a NAS, switch to root using the supported method (for example, `sudo -i`) before pasting the command.
+- **Installing from a Mac or Windows PC** — For devices that accept root SSH logins, paste the matching command in Terminal or PowerShell with OpenSSH installed. The first prompt suggests the gateway. **For a NAS, enter its LAN IP instead**, for example `192.168.50.20`. Verify the SSH fingerprint before entering the device password. Password characters stay hidden.
 
-1. **Confirm the router IP.** Press Enter to accept the suggested home gateway. If you use another router, are connected to a VPN or see no suggestion, type the target device’s LAN IPv4 address. Enter `q` to quit.
-2. **Connect and install.** Verify the SSH fingerprint, then enter the router’s root password if prompted. Password characters stay hidden.
+Start with GitHub. If unavailable, try the third-party mirror. Both paths verify downloads and select the device architecture. Run the same command again to upgrade or repair.
 
 <!-- install:start -->
 
 <details>
-<summary><strong>Router · OpenWrt / Linux (root)</strong></summary>
+<summary><strong>Router or NAS via SSH · OpenWrt / Linux (root)</strong></summary>
 
 **GitHub**
 
@@ -61,13 +63,13 @@ Connect to your home network. **Expand the device you are using and copy one com
 **GitHub**
 
 ```sh
-(g=$(route -n get default 2>/dev/null | awk '/gateway:/{print $2;exit}'); case "$g" in 10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;; *) g= ;; esac; while :; do printf '%s%s > ' 'Setup 1/2 - Router IP (Enter to accept, q to quit)' "${g:+ [$g]}"; read -r h || exit; h=${h:-$g}; [ "$h" = q ] && exit 0; printf '%s\n' "$h" | awk -F. 'NF==4{for(i=1;i<=4;i++)if($i!~/^(0|[1-9][0-9]?[0-9]?)$/||$i>255)exit 1;exit !($1>0&&$1<224&&$1!=127)}{exit 1}' && break; echo 'Enter a valid IPv4 address'; done; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)')
+(g=$(route -n get default 2>/dev/null | awk '/gateway:/{print $2;exit}'); case "$g" in 10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;; *) g= ;; esac; while :; do printf '%s%s > ' 'Setup 1/2 - Router or NAS IP (gateway suggested, type NAS IP for NAS, q to quit)' "${g:+ [$g]}"; read -r h || exit; h=${h:-$g}; [ "$h" = q ] && exit 0; printf '%s\n' "$h" | awk -F. 'NF==4{for(i=1;i<=4;i++)if($i!~/^(0|[1-9][0-9]?[0-9]?)$/||$i>255)exit 1;exit !($1>0&&$1<224&&$1!=127)}{exit 1}' && break; echo 'Enter a valid IPv4 address'; done; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)')
 ```
 
 **China mirror · ghproxy.net**
 
 ```sh
-(g=$(route -n get default 2>/dev/null | awk '/gateway:/{print $2;exit}'); case "$g" in 10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;; *) g= ;; esac; while :; do printf '%s%s > ' 'Setup 1/2 - Router IP (Enter to accept, q to quit)' "${g:+ [$g]}"; read -r h || exit; h=${h:-$g}; [ "$h" = q ] && exit 0; printf '%s\n' "$h" | awk -F. 'NF==4{for(i=1;i<=4;i++)if($i!~/^(0|[1-9][0-9]?[0-9]?)$/||$i>255)exit 1;exit !($1>0&&$1<224&&$1!=127)}{exit 1}' && break; echo 'Enter a valid IPv4 address'; done; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry-cn.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo e6e4188480c2cd9b84a68a936c8168f548fc7caf8f6a87757304b248d6df10d5\ \ $f | sha256sum -c - && sh $f --cn)')
+(g=$(route -n get default 2>/dev/null | awk '/gateway:/{print $2;exit}'); case "$g" in 10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;; *) g= ;; esac; while :; do printf '%s%s > ' 'Setup 1/2 - Router or NAS IP (gateway suggested, type NAS IP for NAS, q to quit)' "${g:+ [$g]}"; read -r h || exit; h=${h:-$g}; [ "$h" = q ] && exit 0; printf '%s\n' "$h" | awk -F. 'NF==4{for(i=1;i<=4;i++)if($i!~/^(0|[1-9][0-9]?[0-9]?)$/||$i>255)exit 1;exit !($1>0&&$1<224&&$1!=127)}{exit 1}' && break; echo 'Enter a valid IPv4 address'; done; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry-cn.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo e6e4188480c2cd9b84a68a936c8168f548fc7caf8f6a87757304b248d6df10d5\ \ $f | sha256sum -c - && sh $f --cn)')
 ```
 
 </details>
@@ -78,26 +80,41 @@ Connect to your home network. **Expand the device you are using and copy one com
 **GitHub**
 
 ```powershell
-& { $g = try { (Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object { [int]$_.RouteMetric + [int]$_.InterfaceMetric } | Select-Object -First 1).NextHop } catch { '' }; if ($g -notmatch '^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.') { $g='' }; $p='Setup 1/2 - Router IP (Enter to accept, q to quit)'; if ($g) { $p+=" [$g]" }; while ($true) { $h=(Read-Host $p).Trim(); if ($h -eq 'q') { return }; if (!$h) { $h=$g }; $a=$h -as [ipaddress]; if ($a -and $a.IPAddressToString -eq $h -and $a.AddressFamily -eq 'InterNetwork' -and $a.GetAddressBytes()[0] -notin 0,127 -and $a.GetAddressBytes()[0] -lt 224) { break }; Write-Host 'Enter a valid IPv4 address' }; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)' }
+& { $g = try { (Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object { [int]$_.RouteMetric + [int]$_.InterfaceMetric } | Select-Object -First 1).NextHop } catch { '' }; if ($g -notmatch '^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.') { $g='' }; $p='Setup 1/2 - Router or NAS IP (gateway suggested, type NAS IP for NAS, q to quit)'; if ($g) { $p+=" [$g]" }; while ($true) { $h=(Read-Host $p).Trim(); if ($h -eq 'q') { return }; if (!$h) { $h=$g }; $a=$h -as [ipaddress]; if ($a -and $a.IPAddressToString -eq $h -and $a.AddressFamily -eq 'InterNetwork' -and $a.GetAddressBytes()[0] -notin 0,127 -and $a.GetAddressBytes()[0] -lt 224) { break }; Write-Host 'Enter a valid IPv4 address' }; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)' }
 ```
 
 **China mirror · ghproxy.net**
 
 ```powershell
-& { $g = try { (Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object { [int]$_.RouteMetric + [int]$_.InterfaceMetric } | Select-Object -First 1).NextHop } catch { '' }; if ($g -notmatch '^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.') { $g='' }; $p='Setup 1/2 - Router IP (Enter to accept, q to quit)'; if ($g) { $p+=" [$g]" }; while ($true) { $h=(Read-Host $p).Trim(); if ($h -eq 'q') { return }; if (!$h) { $h=$g }; $a=$h -as [ipaddress]; if ($a -and $a.IPAddressToString -eq $h -and $a.AddressFamily -eq 'InterNetwork' -and $a.GetAddressBytes()[0] -notin 0,127 -and $a.GetAddressBytes()[0] -lt 224) { break }; Write-Host 'Enter a valid IPv4 address' }; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry-cn.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo e6e4188480c2cd9b84a68a936c8168f548fc7caf8f6a87757304b248d6df10d5\ \ $f | sha256sum -c - && sh $f --cn)' }
+& { $g = try { (Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object { [int]$_.RouteMetric + [int]$_.InterfaceMetric } | Select-Object -First 1).NextHop } catch { '' }; if ($g -notmatch '^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.') { $g='' }; $p='Setup 1/2 - Router or NAS IP (gateway suggested, type NAS IP for NAS, q to quit)'; if ($g) { $p+=" [$g]" }; while ($true) { $h=(Read-Host $p).Trim(); if ($h -eq 'q') { return }; if (!$h) { $h=$g }; $a=$h -as [ipaddress]; if ($a -and $a.IPAddressToString -eq $h -and $a.AddressFamily -eq 'InterNetwork' -and $a.GetAddressBytes()[0] -notin 0,127 -and $a.GetAddressBytes()[0] -lt 224) { break }; Write-Host 'Enter a valid IPv4 address' }; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry-cn.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo e6e4188480c2cd9b84a68a936c8168f548fc7caf8f6a87757304b248d6df10d5\ \ $f | sha256sum -c - && sh $f --cn)' }
 ```
 
 </details>
 
 <!-- install:end -->
 
-**Open the HTTPS address printed by the installer** on your home network, for example `https://192.168.1.1:8788`. Use the actual router IP and port. If the preferred port is busy, the installer shows the alternative. Compare the self-signed certificate’s SHA-256 fingerprint with the installer output before entering the displayed admin key. Bookmark the address and save the key privately.
+**Open the HTTPS address printed by the installer** on your home network, for example `https://192.168.1.1:8788`. For a NAS, use its IP and port, for example `https://192.168.50.20:8788`. If the preferred port is busy, the installer shows the alternative. Compare the self-signed certificate’s SHA-256 fingerprint with the installer output before entering the displayed admin key. Bookmark the address and save the key privately.
 
 You can also continue in the CLI wizard. If neither source is reachable, use the offline instructions below.
 
+### Forward a port to your NAS
+
+Reserve a stable LAN IP for the NAS in the router’s DHCP settings. In the CLI or web wizard, choose built-in TCP traversal and managed SS. Under **GoHomeEasy 装在哪里？** choose one option.
+
+- **NAS / 内网 Linux · UPnP 自动转发** requests a temporary rule from the router. If UPnP is already allowed, save and wait for **UPnP 已确认**. The service renews the rule and attempts to remove it on shutdown or node deletion. If it fails, edit the same node and switch to manual forwarding.
+- **NAS / 内网 Linux · 手动端口转发** works without UPnP. In your router’s Port Forwarding or Virtual Server page, add the rule shown in the wizard before saving the node.
+
+| Protocol | WAN port | NAS LAN IP | LAN port |
+| --- | --- | --- | --- |
+| TCP | 18001 | 192.168.50.20 | 18001 |
+
+Allow that port on the NAS firewall. Use a different port for each node and UDP only for UDP nodes. Never forward the local proxy target (28001 by default), SSH, admin panels or file sharing. Keep DMZ off. Remove obsolete manual rules yourself.
+
+The NAS reports the actual external endpoint learned from STUN. Its public port can differ from 18001. Keep the router rule as shown. A STUN result cannot verify a manual rule. Turn off phone Wi-Fi, refresh the subscription and try the NAS at its LAN address. If it fails, check for another router upstream and review NAT4 below.
+
 ## Can my home connection work?
 
-The router makes an outbound connection to establish an external address and port, a technique called hole punching. If either changes, GoHomeEasy updates the subscription. Refresh it on your phone to find the new address.
+The router or NAS makes an outbound connection to establish an external address and port, a technique called hole punching. If either changes, GoHomeEasy updates the subscription. Refresh it on your phone to find the new address.
 
 **If your home network uses NAT1, NAT2 or NAT3, try a direct connection.** All three are common on home networks, and the project author has successfully tested hole punching with each one. Unsure which type you have? Follow the setup steps below, then turn off Wi-Fi on your phone and try connecting to your home NAS.
 
@@ -122,7 +139,7 @@ Choose just one provider. Both supply an HTTPS address without requiring your ow
 ## Start at home
 
 1. Check that the NAS opens over home Wi-Fi and note its LAN address. You need root SSH access to a Linux or OpenWrt device at home. With an existing proxy or a system-installed sing-box, the GoHomeEasy binary takes about 9–11 MiB. For a new managed core, plan for about 100 MiB free at installation and about 85 MiB free when updating. See [measurements](docs/REFERENCE_EN.md#space).
-2. For offline installation, extract the complete Linux kit. From its Linux folder on a Mac or Linux computer run the command below, then confirm the router address. This detects the router architecture, copies the matching package via SSH, verifies its digest, starts the service and opens the Chinese first-run wizard.
+2. For offline installation, extract the complete Linux kit. From its Linux folder on a Mac or Linux computer run the command below, then confirm the router or NAS address. This detects the target architecture, copies the matching package via SSH, verifies its digest, starts the service and opens the Chinese first-run wizard.
 
 ```sh
 sh install-router.sh

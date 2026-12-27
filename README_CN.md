@@ -18,28 +18,30 @@
 请帮我安装 GoHomeEasy，让我在外面也能访问家里的 NAS。
 请先阅读安装包里的 AGENTS.md，或打开这份部署指南：
 https://github.com/kanshurichard/GoHomeEasy/blob/feature/router-backend/AGENTS.md
-先向我确认路由器地址和 SSH 权限，再检查剩余空间，保留已有配置。
+先确认装在路由器还是 NAS，核对目标地址、SSH 权限和剩余空间，保留已有配置。
+如果装在 NAS，先问我想用 UPnP 还是手动转发，再配置对应的端口。
 如果没有现成代理，使用托管 SS。装好后教我用手机连接并验证。
 不要在聊天中显示密码、密钥或订阅链接。
 ```
 
-> **安装前必须先取得路由器的 SSH 登录权限。** 无论请 AI 帮忙还是自己运行脚本，都要确认能在家中局域网通过 SSH 以 `root` 身份登录路由器。能打开路由器管理网页，并不代表已开通 SSH。
+> **先取得安装设备的 SSH 权限，再运行一键脚本。** 能打开管理网页不代表已开通 SSH。只在本机终端输入密码，或使用已有 SSH 密钥。不要把密码或私钥发给 AI，也不要把 SSH 开放到公网。
 >
-> 如果还没有权限，请先查看路由器的 SSH 设置或联系设备管理员。只在本机终端输入密码，或使用已配置的 SSH 密钥。不要把密码或私钥发给 AI，也不要把 SSH 开放到公网。
+> - **装在路由器上**　需要路由器的 SSH 和 root 权限，适合 OpenWrt。
+> - **装在 NAS 或家里的 Linux 小主机上**　只需要这台设备的 SSH 和 root 或 sudo 权限，**无需路由器 SSH**。路由器需已允许 UPnP，或你能登录它的管理网页设置端口转发。适合路由器无法装软件或空间不够的家庭。
 
 ### 自己安装
 
-在家里连上 Wi-Fi，**展开你手边的设备，复制其中一条命令**。优先用 GitHub，路由器连不上时改用国内镜像。两条线路都会校验下载内容，按路由器架构自动选包。再次运行同一条命令即可选择升级。
+连上家里的 Wi-Fi，选一台常开的设备安装。Linux 一键安装需要 systemd 和系统用户管理工具，OpenWrt 使用 procd。封闭式 NAS 可使用桥接到家庭网络、有独立局域网 IP 的 Linux 虚拟机。
 
-**电脑上直接粘贴执行，无需改命令。** Mac 用终端，Windows 用 PowerShell，两者都需要 OpenSSH 客户端。程序会安装在路由器上。
+- **已通过 SSH 登录设备**　展开第一项。NAS 如果使用普通管理员账号登录，先按系统说明切换到 root（支持 sudo 时可用 `sudo -i`），再粘贴命令。
+- **从 Mac 或 Windows 直接安装**　适用于允许 root 通过 SSH 登录的设备。打开终端或 PowerShell，确认装有 OpenSSH，展开对应项复制命令。第一步默认建议网关地址，**装在 NAS 时请手动输入 NAS 的局域网 IP**，例如 `192.168.50.20`。首次连接核对 SSH 指纹，按提示输入目标设备密码。输入时不会显示字符。
 
-1. **确认路由器 IP**　向导会建议当前的家庭网关，例如 `[192.168.1.1]`。地址正确就按回车。使用旁路由、连着 VPN 或没有建议地址时，手动输入目标设备的局域网 IPv4 地址。输入 `q` 可退出。
-2. **连接并安装**　首次连接时核对 SSH 指纹。如果提示输入密码，请输入路由器的 root 密码。输入时终端不会显示字符。
+优先选 GitHub，连不上再试第三方国内镜像。两条线路都会校验下载内容并自动匹配设备架构。再次运行同一命令可选择升级或修复。
 
 <!-- install:start -->
 
 <details>
-<summary><strong>路由器 · OpenWrt / Linux（root）</strong></summary>
+<summary><strong>已通过 SSH 登录路由器或 NAS · OpenWrt / Linux（root）</strong></summary>
 
 **GitHub**
 
@@ -61,13 +63,13 @@ https://github.com/kanshurichard/GoHomeEasy/blob/feature/router-backend/AGENTS.m
 **GitHub**
 
 ```sh
-(g=$(route -n get default 2>/dev/null | awk '/gateway:/{print $2;exit}'); case "$g" in 10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;; *) g= ;; esac; while :; do printf '%s%s > ' '安装向导 1/2 · 路由器 IP（回车确认，q 退出）' "${g:+ [$g]}"; read -r h || exit; h=${h:-$g}; [ "$h" = q ] && exit 0; printf '%s\n' "$h" | awk -F. 'NF==4{for(i=1;i<=4;i++)if($i!~/^(0|[1-9][0-9]?[0-9]?)$/||$i>255)exit 1;exit !($1>0&&$1<224&&$1!=127)}{exit 1}' && break; echo '请输入有效的 IPv4 地址'; done; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)')
+(g=$(route -n get default 2>/dev/null | awk '/gateway:/{print $2;exit}'); case "$g" in 10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;; *) g= ;; esac; while :; do printf '%s%s > ' '安装向导 1/2 · 路由器或 NAS IP（默认网关，装在 NAS 请填 NAS 地址，q 退出）' "${g:+ [$g]}"; read -r h || exit; h=${h:-$g}; [ "$h" = q ] && exit 0; printf '%s\n' "$h" | awk -F. 'NF==4{for(i=1;i<=4;i++)if($i!~/^(0|[1-9][0-9]?[0-9]?)$/||$i>255)exit 1;exit !($1>0&&$1<224&&$1!=127)}{exit 1}' && break; echo '请输入有效的 IPv4 地址'; done; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)')
 ```
 
 **国内镜像 · ghproxy.net**
 
 ```sh
-(g=$(route -n get default 2>/dev/null | awk '/gateway:/{print $2;exit}'); case "$g" in 10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;; *) g= ;; esac; while :; do printf '%s%s > ' '安装向导 1/2 · 路由器 IP（回车确认，q 退出）' "${g:+ [$g]}"; read -r h || exit; h=${h:-$g}; [ "$h" = q ] && exit 0; printf '%s\n' "$h" | awk -F. 'NF==4{for(i=1;i<=4;i++)if($i!~/^(0|[1-9][0-9]?[0-9]?)$/||$i>255)exit 1;exit !($1>0&&$1<224&&$1!=127)}{exit 1}' && break; echo '请输入有效的 IPv4 地址'; done; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry-cn.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo e6e4188480c2cd9b84a68a936c8168f548fc7caf8f6a87757304b248d6df10d5\ \ $f | sha256sum -c - && sh $f --cn)')
+(g=$(route -n get default 2>/dev/null | awk '/gateway:/{print $2;exit}'); case "$g" in 10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;; *) g= ;; esac; while :; do printf '%s%s > ' '安装向导 1/2 · 路由器或 NAS IP（默认网关，装在 NAS 请填 NAS 地址，q 退出）' "${g:+ [$g]}"; read -r h || exit; h=${h:-$g}; [ "$h" = q ] && exit 0; printf '%s\n' "$h" | awk -F. 'NF==4{for(i=1;i<=4;i++)if($i!~/^(0|[1-9][0-9]?[0-9]?)$/||$i>255)exit 1;exit !($1>0&&$1<224&&$1!=127)}{exit 1}' && break; echo '请输入有效的 IPv4 地址'; done; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry-cn.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo e6e4188480c2cd9b84a68a936c8168f548fc7caf8f6a87757304b248d6df10d5\ \ $f | sha256sum -c - && sh $f --cn)')
 ```
 
 </details>
@@ -78,26 +80,45 @@ https://github.com/kanshurichard/GoHomeEasy/blob/feature/router-backend/AGENTS.m
 **GitHub**
 
 ```powershell
-& { $g = try { (Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object { [int]$_.RouteMetric + [int]$_.InterfaceMetric } | Select-Object -First 1).NextHop } catch { '' }; if ($g -notmatch '^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.') { $g='' }; $p='安装向导 1/2 · 路由器 IP（回车确认，q 退出）'; if ($g) { $p+=" [$g]" }; while ($true) { $h=(Read-Host $p).Trim(); if ($h -eq 'q') { return }; if (!$h) { $h=$g }; $a=$h -as [ipaddress]; if ($a -and $a.IPAddressToString -eq $h -and $a.AddressFamily -eq 'InterNetwork' -and $a.GetAddressBytes()[0] -notin 0,127 -and $a.GetAddressBytes()[0] -lt 224) { break }; Write-Host '请输入有效的 IPv4 地址' }; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)' }
+& { $g = try { (Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object { [int]$_.RouteMetric + [int]$_.InterfaceMetric } | Select-Object -First 1).NextHop } catch { '' }; if ($g -notmatch '^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.') { $g='' }; $p='安装向导 1/2 · 路由器或 NAS IP（默认网关，装在 NAS 请填 NAS 地址，q 退出）'; if ($g) { $p+=" [$g]" }; while ($true) { $h=(Read-Host $p).Trim(); if ($h -eq 'q') { return }; if (!$h) { $h=$g }; $a=$h -as [ipaddress]; if ($a -and $a.IPAddressToString -eq $h -and $a.AddressFamily -eq 'InterNetwork' -and $a.GetAddressBytes()[0] -notin 0,127 -and $a.GetAddressBytes()[0] -lt 224) { break }; Write-Host '请输入有效的 IPv4 地址' }; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo 197b300e3c7c83125c960ec0ded0e478ff505e7695862300491e7e484ff2e27a\ \ $f | sha256sum -c - && sh $f)' }
 ```
 
 **国内镜像 · ghproxy.net**
 
 ```powershell
-& { $g = try { (Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object { [int]$_.RouteMetric + [int]$_.InterfaceMetric } | Select-Object -First 1).NextHop } catch { '' }; if ($g -notmatch '^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.') { $g='' }; $p='安装向导 1/2 · 路由器 IP（回车确认，q 退出）'; if ($g) { $p+=" [$g]" }; while ($true) { $h=(Read-Host $p).Trim(); if ($h -eq 'q') { return }; if (!$h) { $h=$g }; $a=$h -as [ipaddress]; if ($a -and $a.IPAddressToString -eq $h -and $a.AddressFamily -eq 'InterNetwork' -and $a.GetAddressBytes()[0] -notin 0,127 -and $a.GetAddressBytes()[0] -lt 224) { break }; Write-Host '请输入有效的 IPv4 地址' }; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry-cn.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo e6e4188480c2cd9b84a68a936c8168f548fc7caf8f6a87757304b248d6df10d5\ \ $f | sha256sum -c - && sh $f --cn)' }
+& { $g = try { (Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object { [int]$_.RouteMetric + [int]$_.InterfaceMetric } | Select-Object -First 1).NextHop } catch { '' }; if ($g -notmatch '^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.') { $g='' }; $p='安装向导 1/2 · 路由器或 NAS IP（默认网关，装在 NAS 请填 NAS 地址，q 退出）'; if ($g) { $p+=" [$g]" }; while ($true) { $h=(Read-Host $p).Trim(); if ($h -eq 'q') { return }; if (!$h) { $h=$g }; $a=$h -as [ipaddress]; if ($a -and $a.IPAddressToString -eq $h -and $a.AddressFamily -eq 'InterNetwork' -and $a.GetAddressBytes()[0] -notin 0,127 -and $a.GetAddressBytes()[0] -lt 224) { break }; Write-Host '请输入有效的 IPv4 地址' }; ssh -t "root@$h" '(cd /tmp && f=$(mktemp) || exit 1; clean(){ rm -f $f; }; trap clean EXIT; u=https://ghproxy.net/https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry-cn.sh; if command -v curl >/dev/null; then curl -fsSL -o $f $u; else wget -O $f $u; fi && echo e6e4188480c2cd9b84a68a936c8168f548fc7caf8f6a87757304b248d6df10d5\ \ $f | sha256sum -c - && sh $f --cn)' }
 ```
 
 </details>
 
 <!-- install:end -->
 
-**装好后直接打开浏览器。** 手机或电脑连上家里的 Wi-Fi，输入安装完成时显示的完整地址，例如 `https://192.168.1.1:8788`。把示例 IP 换成路由器的实际地址。首次访问会提示自签名证书，请核对证书 SHA-256 指纹与安装界面是否一致，再输入安装时显示的管理密钥。建议将地址加入书签，把密钥保存在密码管理器。
+**装好后直接打开浏览器。** 手机或电脑连上家里的 Wi-Fi，输入安装完成时显示的完整地址，例如 `https://192.168.1.1:8788`。装在 NAS 上就用 NAS 地址，例如 `https://192.168.50.20:8788`。首次访问会提示自签名证书，请核对证书 SHA-256 指纹与安装界面是否一致，再输入安装时显示的管理密钥。建议将地址加入书签，把密钥保存在密码管理器。
 
 端口被占用时会换用备用端口，以安装界面显示的地址为准。不要把管理页转发到公网。也可以留在命令行里完成配置。两条线路都无法下载时，请使用下方离线安装方法。
 
+### 装在 NAS 上，路由器怎么设置？
+
+先在路由器里给 NAS 固定一个局域网地址（常见名称是「DHCP 地址保留」）。在命令行或网页向导里选「内置 TCP 穿透」，然后在「GoHomeEasy 装在哪里？」选择一种方式。建议第一次用托管 SS。
+
+| 选择 | 你需要做什么 |
+| --- | --- |
+| **NAS / 内网 Linux · UPnP 自动转发** | 如果路由器已允许 NAS 用 UPnP，保存节点后等候「UPnP 已确认」。程序会自动续期，正常停机或删除节点时会尝试撤销。如果自动申请失败，编辑原节点，改选手动转发。 |
+| **NAS / 内网 Linux · 手动端口转发** | 打开路由器的「端口转发」「虚拟服务器」或「NAT 映射」。按向导显示的值添加一条规则，保存后再确认节点。无需打开 UPnP。 |
+
+例如，NAS 地址是 `192.168.50.20`，第一个节点使用默认设置，路由器里只填这一条。
+
+| 协议 | 外部端口（WAN） | 内部 IP | 内部端口（LAN） |
+| --- | --- | --- | --- |
+| TCP | 18001 | 192.168.50.20 | 18001 |
+
+NAS 防火墙也要允许这个协议和端口。每个节点使用不同的转发端口，UDP 节点只转发 UDP。**不要填本机代理端口 28001、SSH、管理页或文件共享端口，也不要开启 DMZ。** 删除节点或更换端口时，记得删除旧的手动规则。
+
+路由器把连接交给 NAS，NAS 再通过 STUN 获取宽带对外的实际地址和端口并自动上报。公网端口可能与 18001 不同，无需照着改手动规则。「已映射」只说明拿到了地址，手动规则需要自己核对。关掉手机 Wi-Fi，刷新订阅并访问 NAS 的内网地址。仍然不通时检查光猫是否也在做路由，以及下方的 NAT4 说明。
+
 ## 没有公网 IP，为什么还能直连？
 
-家里的路由器主动向外发起连接，尝试在运营商的网络上打通一个临时入口，俗称「打洞」。入口的地址或端口变了，GoHomeEasy 会自动更新订阅。你在手机上刷新订阅，就能找到新的入口。
+家里的路由器或 NAS 主动向外发起连接，尝试在运营商的网络上打通一个临时入口，俗称「打洞」。入口的地址或端口变了，GoHomeEasy 会自动更新订阅。你在手机上刷新订阅，就能找到新的入口。
 
 **家里测出 NAT1、NAT2 或 NAT3，都可以先试直连。** 这三类网络在家庭宽带中很常见，项目作者在这三类网络下都成功打过洞。不清楚自己是哪一种也没关系，按下面的步骤配置后，关掉手机 Wi-Fi 试一下就知道了。
 
@@ -111,13 +132,14 @@ https://github.com/kanshurichard/GoHomeEasy/blob/feature/router-backend/AGENTS.m
 | **家里有 IPv6，到了公司或酒店却连不上。** 外面的 Wi-Fi 可能只提供 IPv4，无法直接访问家里的 IPv6 地址。 | **用 IPv4 打洞。** 只要打洞成功，手机连上只有 IPv4 的网络也能回家，无需两边都有 IPv6。 |
 | **下载 NAS 里的大文件，中转服务器带宽不够，流量费又高。** 有些方案需要把所有回家流量都交给一台外部服务器转发。 | **文件和视频直接从家里传到手机。** 云端只负责保存和分发订阅。比如从 NAS 下载一个 10 GB 的文件，这 10 GB 不经过订阅服务，也不用为它租一台大带宽服务器。 |
 
-**第一次用，推荐 SS + 托管 sing-box。** 快速配置会自动安装代理服务并生成密码，不用买域名或申请证书。家里的路由器需要一直开机。若使用云端订阅，请保护好云端账号和订阅链接，它们能访问节点凭据。
+**第一次用，推荐 SS + 托管 sing-box。** 快速配置会自动安装代理服务并生成密码，不用买域名或申请证书。安装设备需要一直开机。若使用云端订阅，请保护好云端账号和订阅链接，它们能访问节点凭据。
 
 ## 我该选哪条路？
 
 | 你现在的情况 | 建议 |
 | --- | --- |
 | 只有家用宽带和一台 OpenWrt 路由器 | 按下方 1～4 步操作，用内置穿透 |
+| 路由器没有 SSH 或空间不足 | [装到 NAS 或常开的 Linux 设备](#装在-nas-上路由器怎么设置)，在路由器上自动或手动转发 |
 | Lucky 已经打洞成功 | 保留原规则。在向导中选 Lucky，按提示接入 |
 | 家里已经有 SS 服务 | 在向导中选「我已经有 SS 服务」或「已有代理」，填写现有密码、加密方式和端口，省去下载 sing-box |
 | 已经能从公网通过固定端口连回家 | 直接用现有 VPN 或代理即可。只有想统一管理多个节点时，才需要本项目的「固定地址」功能 |
@@ -125,7 +147,7 @@ https://github.com/kanshurichard/GoHomeEasy/blob/feature/router-backend/AGENTS.m
 
 <a id="安装到路由器"></a>
 
-## 1　安装到家里的路由器
+## 1　安装到家里的路由器或 NAS
 
 先在家里连上 Wi-Fi，确认能打开 NAS，记下它的地址。准备一台可以通过 SSH 登录的 OpenWrt 或 Linux 设备。登录账户需要 root 权限。
 
@@ -139,32 +161,32 @@ https://github.com/kanshurichard/GoHomeEasy/blob/feature/router-backend/AGENTS.m
 
 以上是四种常见架构的文件大小估算。多节点共用同一个核心，下载时边接收边解压。详见[分架构实测](docs/REFERENCE_CN.md#space)。
 
-**离线安装**　如果路由器无法访问两个下载源，解压完整的安装包，在 Mac 或 Linux 终端进入解压出的 Linux 目录，执行下面一行，再按提示确认路由器 IP。
+**离线安装**　如果安装设备无法访问两个下载源，解压完整的安装包，在 Mac 或 Linux 终端进入解压出的 Linux 目录，执行下面一行，再按提示确认路由器或 NAS 的 IP。
 
 ```sh
 sh install-router.sh
 ```
 
-第一次连接请核对设备指纹，按提示输入路由器密码。脚本自动选好 CPU 架构，只把需要的文件传到路由器。首次安装会自动打开中文配置向导。以后通过 SSH 登录路由器，运行 `gohomeeasy` 即可再次打开，命令名未被占用时也可用 `ghe`。
+第一次连接请核对设备指纹，按提示输入目标设备密码。脚本自动选好 CPU 架构，只把需要的文件传到目标设备。首次安装会自动打开中文配置向导。以后通过 SSH 登录安装设备，运行 `gohomeeasy` 即可再次打开，命令名未被占用时也可用 `ghe`。
 
-**已经把安装包放在路由器上？** 进入 Linux 目录执行 `sh install-linux.sh`。也可以只上传 install-linux.sh，先运行 `sh install-linux.sh --print`，再把它显示的压缩包和 SHA256SUMS 放到同一目录。再次执行安装脚本可以选择升级、修复或卸载。卸载默认保留配置和密钥。
+**已经把安装包放在路由器或 NAS 上？** 进入 Linux 目录执行 `sh install-linux.sh`。也可以只上传 install-linux.sh，先运行 `sh install-linux.sh --print`，再把它显示的压缩包和 SHA256SUMS 放到同一目录。再次执行安装脚本可以选择升级、修复或卸载。卸载默认保留配置和密钥。
 
 ## 2　建立回家节点
 
 **命令行和网页任选一个。** 首次运行 `gohomeeasy` 或首次登录网页，都会从向导开始。可以中途暂停，已保存的节点在两边通用。用 `gohomeeasy wizard`、菜单 **9** 或网页「配置向导」继续。已有节点的老用户会直接进入管理页。
 
-**网页登录**　直接访问安装时显示的 HTTPS 地址。忘记地址或管理密钥时，可在路由器菜单 **8 → 1** 找回。管理密钥只用于这个后台，请勿输入路由器 root 密码。
+**网页登录**　直接访问安装时显示的 HTTPS 地址。忘记地址或管理密钥时，可在安装设备的菜单 **8 → 1** 找回。管理密钥只用于这个后台，请勿输入设备的 root 密码。
 
 1. **家庭节点**　没有代理就用默认的 SS 和内置 TCP 穿透。下载 sing-box 默认走 GitHub，下载慢可改用国内第三方镜像。两条线路都按设备架构选包并校验官方摘要。
 2. **检查状态**　核对端口再保存。首次下载需要时间。「已映射」表示拿到了外部地址。可以继续配置订阅，最后用手机流量验证。需要排查时，在菜单 **6** 或网页「NAT 检测」查看结果。
 
 **已经用 Lucky 的用户**，请把原有穿透规则指向刚才设置的本机代理端口。选 **5 → 3**，复制通知地址、请求头和请求体到同一台设备的 Lucky，触发一次通知。看到「等待 Lucky」说明还没收到通知。若 Lucky 已给原 SS 服务做穿透，请走「我已有服务」，避免两套程序占同一端口。
 
-**安全提醒**　不要把 NAS 登录页面、SSH、路由器管理端口或 GoHomeEasy 后台直接开放到公网。穿透只指向需要密码的代理服务。程序不会自动修改防火墙。
+**安全提醒**　不要把 NAS 登录页面、SSH、路由器管理端口或 GoHomeEasy 后台直接开放到公网。穿透只指向需要密码的代理服务。程序不会替你关闭防火墙。只有选用 UPnP 时，才会向家庭网关申请临时转发。
 
 ## 3　让手机在外面找到家
 
-**在中国大陆用，优先选 AWS 新加坡。两端都在大陆以外，优先选 Cloudflare。** 选一家就够了。路由器要能上报，手机关掉 Wi-Fi 后也要能刷新订阅。选择云端只影响订阅更新，家里的视频不会绕到新加坡。
+**在中国大陆用，优先选 AWS 新加坡。两端都在大陆以外，优先选 Cloudflare。** 选一家就够了。安装设备要能上报，手机关掉 Wi-Fi 后也要能刷新订阅。选择云端只影响订阅更新，家里的视频不会绕到新加坡。
 
 | 你的情况 | 向导第 3 步怎么选 |
 | --- | --- |
@@ -182,7 +204,7 @@ sh install-router.sh
 
 ### 已有云端或希望手动配置
 
-已有 GoHomeEasy 云端的用户，直接选择 **4 → 1** 接入。手动新建时，在路由器菜单选 **4 → 4** 生成两把密钥，保存在密码管理器。第一把 `SECRET_KEY` 给家里的路由器更新地址，第二把 `READ_KEY` 给手机读取订阅。请勿把两者填成一样。
+已有 GoHomeEasy 云端的用户，直接选择 **4 → 1** 接入。手动新建时，在安装设备的菜单选 **4 → 4** 生成两把密钥，保存在密码管理器。第一把 `SECRET_KEY` 给家里的安装设备更新地址，第二把 `READ_KEY` 给手机读取订阅。请勿把两者填成一样。
 
 ### 方案 A　AWS Lambda（中国大陆首选新加坡）
 
@@ -198,7 +220,7 @@ sh install-router.sh
 3. 在这个 Worker 上添加 [KV 绑定](https://developers.cloudflare.com/kv/concepts/kv-bindings/)，变量名填写 `KV_NAMESPACE`，选中第一步的空间。
 4. 在 Worker 设置里添加两个[机密变量](https://developers.cloudflare.com/workers/configuration/secrets/)，名称分别为 `SECRET_KEY` 和 `READ_KEY`，粘贴刚才对应的值。部署后复制平台给你的 [HTTPS 地址](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)。
 
-### 连接路由器
+### 连接路由器或 NAS
 
 选 **4 → 1**，填写你自己的云端地址和第一把密钥。确认后等待主菜单显示「已同步 1 个节点」。如果显示 0 个，先回到第 2 步检查节点。首次直接用浏览器打开云端网址看到 403，通常是因为没有带读取密钥。
 
@@ -221,4 +243,4 @@ sh install-router.sh
 | 能刷新订阅，打不开 NAS | 先在家中确认 NAS 地址和端口。再用移动网络测试，核对穿透端口、代理权限和手机分流。外面的 Wi-Fi 和家里网段相同时先切换到手机流量 |
 | 想换协议 | 没有域名优先 SS。已有证书、确实需要其他协议时，再考虑 Trojan、VLESS 或 Hysteria2。[协议与参数](docs/REFERENCE_CN.md#协议与-cli) |
 
-管理页打不开时，先确认手机与路由器在同一家庭网段，地址带有 `https://` 和正确端口。访客 Wi-Fi 可能会隔离设备。查看[局域网管理排查](docs/REFERENCE_CN.md#lan)。
+管理页打不开时，先确认手机与安装设备在同一家庭网段，地址带有 `https://` 和正确端口。访客 Wi-Fi 可能会隔离设备。查看[局域网管理排查](docs/REFERENCE_CN.md#lan)。

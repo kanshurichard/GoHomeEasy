@@ -13,8 +13,8 @@ hash_file() {
     fi
 }
 case "${2:-cn}" in
-    cn) router='路由器 · OpenWrt / Linux（root）'; mac='Mac · 终端'; ip='安装向导 1/2 · 路由器 IP（回车确认，q 退出）'; invalid='请输入有效的 IPv4 地址'; mirror='国内镜像 · ghproxy.net' ;;
-    en) router='Router · OpenWrt / Linux (root)'; mac='Mac · Terminal'; ip='Setup 1/2 - Router IP (Enter to accept, q to quit)'; invalid='Enter a valid IPv4 address'; mirror='China mirror · ghproxy.net' ;;
+    cn) router='已通过 SSH 登录路由器或 NAS · OpenWrt / Linux（root）'; mac='Mac · 终端'; ip='安装向导 1/2 · 路由器或 NAS IP（默认网关，装在 NAS 请填 NAS 地址，q 退出）'; invalid='请输入有效的 IPv4 地址'; mirror='国内镜像 · ghproxy.net' ;;
+    en) router='Router or NAS via SSH · OpenWrt / Linux (root)'; mac='Mac · Terminal'; ip='Setup 1/2 - Router or NAS IP (gateway suggested, type NAS IP for NAS, q to quit)'; invalid='Enter a valid IPv4 address'; mirror='China mirror · ghproxy.net' ;;
     *) exit 1 ;;
 esac
 for platform in router mac windows; do

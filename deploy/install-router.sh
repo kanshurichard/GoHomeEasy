@@ -10,7 +10,7 @@ if [ -z "$target" ]; then
         Linux) gateway=$(ip -4 route show default 2>/dev/null | awk '$2=="via"{print $3;exit}') ;;
     esac
     case "$gateway" in 10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;; *) gateway= ;; esac
-    printf '安装向导 1/2 · 路由器 IP 或 SSH 主机名%s（回车确认，q 退出） › ' "${gateway:+ [$gateway]}"
+    printf '安装向导 1/2 · 路由器或 NAS IP 或 SSH 主机名%s（回车确认，q 退出） › ' "${gateway:+ [$gateway]}"
     read -r target
     [ "$target" != q ] || exit 0
     target=${target:-$gateway}

@@ -23,6 +23,11 @@ done
         intro { print }
     ' README_CN.md
     cat "$tmp/cn"
-    echo '安装后会自动进入首次配置向导。以后运行 `gohomeeasy` 打开菜单。两条线路都无法访问时，在电脑的离线包 Linux 目录中运行 `sh install-router.sh`。'
+    awk '
+        /^<!-- install:end -->$/ { after=1; next }
+        /^## 没有公网 IP/ { exit }
+        after { print }
+    ' README_CN.md
+    echo '两条线路都无法访问时，可在 Mac 或 Linux 电脑上进入离线包的 Linux 目录，运行 `sh install-router.sh`。输入安装设备的 IP，NAS 需要手动填入。若不能直接以 root 登录，请把 Linux 目录传到目标设备，再在该目录以 root 运行 `sh install-linux.sh`。'
 } > "$tmp/INSTALL.md"
 if [ "${1:-}" = --check ]; then cmp INSTALL.md "$tmp/INSTALL.md"; else cp "$tmp/INSTALL.md" INSTALL.md; fi
