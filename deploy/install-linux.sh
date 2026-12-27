@@ -57,7 +57,7 @@ remove_service() {
     [ "$answer" = REMOVE ] || exit 0
     if [ -f /etc/init.d/gohomeeasy ]; then
         /etc/init.d/gohomeeasy stop
-        if [ -x /sbin/uci ] && [ -x /etc/init.d/firewall ] && [ -x /usr/bin/gohomeeasy ] && [ -e /etc/gohomeeasy-fw.key ]; then
+        if [ -e /etc/gohomeeasy-fw.key ]; then
             if ! /usr/bin/gohomeeasy firewall-clean; then
                 echo "规则清理失败，保留程序和启动项。请检查防火墙配置后重试卸载。" >&2
                 return 1
@@ -95,6 +95,7 @@ install_main() {
             *) echo "参数无效。支持 --print --verify --no-menu --cn --uninstall" >&2; exit 1 ;;
         esac
     done
+    if [ "$verify" = 1 ] && [ "$remove" = 1 ]; then echo "--verify 和 --uninstall 不能同时使用" >&2; exit 1; fi
     if [ "$verify" = 0 ] && [ "$(id -u)" != 0 ]; then echo "请使用 root 身份运行" >&2; exit 1; fi
     if [ "$remove" = 1 ]; then remove_service; return; fi
     printf '\nGoHomeEasy %s · %s\n' "$release" "$arch"

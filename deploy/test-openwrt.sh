@@ -16,7 +16,7 @@ ip address add 192.168.88.1/24 dev testwan
 ip link set testwan up
 ow() { chroot "$root" /bin/sh -c 'PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH; exec "$@"' sh "$@"; }
 ghe() { ow gohomeeasy "$@"; }
-ow sh -c '. /lib/functions.sh; user_add gohomeeasy "" "$(group_add_next gohomeeasy)" gohomeeasy /nonexistent /bin/false'
+ow sh -c 'set -e; . /lib/functions.sh; user_add gohomeeasy "" "$(group_add_next gohomeeasy)" gohomeeasy /nonexistent /bin/false'
 uid=$(ow id -u gohomeeasy)
 gid=$(ow id -g gohomeeasy)
 [ "$uid" -gt 0 ]
@@ -66,6 +66,11 @@ put() {
 await_rule 'tcp dport 14000 .*redirect to :?8400'
 put home tcp 10000 8000
 await_rule 'tcp dport 10000 .*redirect to :?8000'
+ghe redirect home --remove
+for i in $(seq 1 12); do cmp -s "$root/etc/config/firewall" "$root/tmp/baseline" && break; sleep 1; done
+cmp "$root/etc/config/firewall" "$root/tmp/baseline"
+ghe redirect home --apply
+await_rule 'tcp dport 10000 .*redirect to :?8000'
 put home udp 10001 8001
 await_rule 'udp dport 10001 .*redirect to :?8001'
 if ow nft list chain inet fw4 dstnat_wan | grep -q 'dport 10000 '; then exit 1; fi
@@ -77,7 +82,13 @@ ghe delete home
 await_rule 'tcp dport 14000 .*redirect to :?8400'
 for i in $(seq 1 12); do cmp -s "$root/etc/config/firewall" "$root/tmp/baseline" && break; sleep 1; done
 cmp "$root/etc/config/firewall" "$root/tmp/baseline"
+# Respect unrelated changes being prepared in LuCI. Retry once committed/reverted.
+ow uci set firewall.customer.name=Pending
 put home tcp 10002 8002
+sleep 4
+cmp "$root/etc/config/firewall" "$root/tmp/baseline"
+test "$(ow uci get firewall.customer.name)" = Pending
+ow uci revert firewall.customer.name
 await_rule 'tcp dport 10002 .*redirect to :?8002'
 # Stop both procd instances, as on uninstall, then exercise cleanup twice.
 kill "$app" "$watch"
@@ -85,8 +96,17 @@ wait "$app"
 wait "$watch"
 app=
 watch=
-ghe firewall-clean
-ghe firewall-clean
+# Exercise the packaged uninstall path. Only procd and the tty are fixtures.
+cp dist/install-linux.sh "$root/tmp/uninstall.sh"
+printf '#!/bin/sh\nexit 0\n' > "$root/etc/init.d/gohomeeasy"
+chmod 755 "$root/etc/init.d/gohomeeasy"
+printf 'REMOVE\n' > "$root/dev/tty"
+if ow sh /tmp/uninstall.sh --verify --uninstall; then exit 1; fi
+test -x "$root/usr/bin/gohomeeasy"
+ow sh /tmp/uninstall.sh --uninstall
+test ! -e "$root/usr/bin/gohomeeasy"
+test ! -e "$root/etc/init.d/gohomeeasy"
+test -f "$root/etc/gohomeeasy/config.json"
 cmp "$root/etc/config/firewall" "$root/tmp/baseline"
 if ow nft list chain inet fw4 dstnat_wan | grep -q 'dport 10002 '; then exit 1; fi
 await_rule 'tcp dport 14000 .*redirect to :?8400'

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/hmac"
@@ -9,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -229,6 +231,7 @@ func planRules(src, show string, nodes []Node, key []byte) (string, firewallStat
 	if edited {
 		s.Note = "已保留无法确认归属或被手动改过的规则，请核对路由器防火墙。"
 	}
+	desired := map[string]string{}
 	var additions strings.Builder
 	for _, n := range nodes {
 		if n.Forward != "openwrt" || !n.Direct {
@@ -238,8 +241,13 @@ func planRules(src, show string, nodes []Node, key []byte) (string, firewallStat
 			s.Note = "未找到 wan 区域或与现有规则冲突，已保留原规则。请检查端口或选择手动管理。"
 			continue
 		}
-		additions.WriteString(firewallBlock(n, key))
+		desired[ruleID(n.ID)] = firewallBlock(n, key)
+		additions.WriteString(desired[ruleID(n.ID)])
 		s.Ready[n.fwKey()] = true
+	}
+	// UCI can insert blank lines or reorder sections on commit. Avoid rewriting flash.
+	if maps.Equal(own, desired) {
+		return src, s
 	}
 	if additions.Len() != 0 && !strings.HasSuffix(base, "\n") {
 		base += "\n"
@@ -410,6 +418,85 @@ func firewallNodes(path string) ([]Node, error) {
 	return nodes, nil
 }
 
+// The managed inbound runs under the same dedicated account as the config
+// owner. Do not install a redirect to a failed start or a different service.
+type listenerKey struct {
+	mode string
+	port Port
+}
+type listenerState struct{ managed, busy bool }
+
+func readListeners(table io.Reader, mode, uid string, ports map[listenerKey]listenerState) error {
+	sc := bufio.NewScanner(table)
+	for sc.Scan() {
+		f := strings.Fields(sc.Text())
+		if len(f) < 8 || !(mode == "tcp" && f[3] == "0A" || mode == "udp" && f[3] == "07") {
+			continue
+		}
+		ip, raw, ok := strings.Cut(f[1], ":")
+		port, e := strconv.ParseUint(raw, 16, 16)
+		if !ok || e != nil {
+			continue
+		}
+		k := listenerKey{mode, Port(port)}
+		desired, needed := ports[k]
+		if !needed {
+			continue
+		}
+		desired.managed = desired.managed || (ip == "00000000" || ip == "00000000000000000000000000000000") && uid == f[7] && uid != "0"
+		desired.busy = true
+		ports[k] = desired
+	}
+	return sc.Err()
+}
+
+func readyRules(nodes []Node, uid string) ([]Node, string, error) {
+	if len(nodes) == 0 {
+		return nil, "", nil
+	}
+	ports := map[listenerKey]listenerState{}
+	modes := map[string]bool{}
+	for _, n := range nodes {
+		ports[listenerKey{n.Mode, n.Bind}] = listenerState{}
+		ports[listenerKey{n.Mode, n.Target}] = listenerState{}
+		modes[n.Mode] = true
+	}
+	for mode := range modes {
+		for _, suffix := range []string{"", "6"} {
+			f, e := os.Open("/proc/net/" + mode + suffix)
+			if suffix == "6" && os.IsNotExist(e) {
+				continue
+			}
+			if e != nil {
+				return nil, "", e
+			}
+			e = readListeners(f, mode, uid, ports)
+			f.Close()
+			if e != nil {
+				return nil, "", e
+			}
+		}
+	}
+	ready, note := filterReady(nodes, ports)
+	return ready, note, nil
+}
+func filterReady(nodes []Node, ports map[listenerKey]listenerState) ([]Node, string) {
+	var out []Node
+	var note string
+	for _, n := range nodes {
+		if ports[listenerKey{n.Mode, n.Bind}].busy {
+			note = "打洞端口已被其他服务占用，未自动转发。"
+			continue
+		}
+		if n.Managed && !ports[listenerKey{n.Mode, n.Target}].managed {
+			note = "等待托管代理在目标端口启动，暂不开放该端口。"
+			continue
+		}
+		out = append(out, n)
+	}
+	return out, note
+}
+
 func firewallWorker(cleanup bool) error {
 	if !canRedirect() {
 		return errors.New("仅支持 OpenWrt 本机防火墙")
@@ -417,6 +504,12 @@ func firewallWorker(cleanup bool) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	guard, e := lock(fwReport)
+	for i := 0; cleanup && e != nil && i < 35; i++ {
+		if !pause(ctx, time.Second) {
+			return ctx.Err()
+		}
+		guard, e = lock(fwReport)
+	}
 	if e != nil {
 		return e
 	}
@@ -437,8 +530,17 @@ func firewallWorker(cleanup bool) error {
 		if a == nil || b == nil || cfg == nil || fw == nil || !os.SameFile(cfg, a) || !os.SameFile(fw, b) || cfg.ModTime() != a.ModTime() || fw.ModTime() != b.ModTime() || time.Now().After(next) {
 			nodes, err := firewallNodes(routerConfig)
 			s := firewallStatus{Available: true}
+			note := ""
+			if err == nil {
+				if a == nil {
+					err = errors.New("配置正在更新")
+				} else {
+					nodes, note, err = readyRules(nodes, fmt.Sprint(a.Sys().(*syscall.Stat_t).Uid))
+				}
+			}
 			if err == nil {
 				s, err = syncFW(nodes)
+				s.Note += note
 			}
 			if err != nil {
 				s = firewallStatus{Available: true, Note: "防火墙未同步，稍后重试。" + err.Error()}
@@ -449,6 +551,9 @@ func firewallWorker(cleanup bool) error {
 			}
 			cfg, fw = a, b
 			next = time.Now().Add(15 * time.Second)
+			if note != "" {
+				next = time.Now().Add(4 * time.Second)
+			}
 		}
 		pause(ctx, 2*time.Second)
 	}
