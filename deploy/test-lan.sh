@@ -2,6 +2,7 @@
 # CI only. Run in a fresh Linux network namespace, never on the host network.
 set -eu
 [ "$(readlink /proc/self/ns/net)" != "$(readlink /proc/1/ns/net)" ] || exit 1
+nas_test=$PWD/deploy/test-nas.py
 work=$(mktemp -d)
 pid=
 blocker=
@@ -62,3 +63,6 @@ PY
     kill "$pid"; wait "$pid"; pid=
 done
 echo "Verified TLS, LAN restrictions, busy ports, certificate reuse and restart."
+ip route add default via 192.168.50.254 dev br-lan
+ip address add 192.168.50.254/32 dev lo
+python3 "$nas_test" "$bin"

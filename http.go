@@ -84,7 +84,29 @@ func (a *App) public() http.Handler {
 		}
 	}))
 }
+func lanClient() string {
+	if ip := currentRoute().client; ip.IsValid() {
+		return ip.String()
+	}
+	return ""
+}
+
+func (n Node) forwardHint(ip string) string {
+	if n.Forward == "" {
+		return ""
+	}
+	if ip == "" {
+		ip = "本机局域网 IP"
+	}
+	action := "请在路由器手动转发"
+	if n.Forward == "upnp" {
+		action = "UPnP 自动申请并续期"
+	}
+	return fmt.Sprintf("%s %s 外部 %d → %s:%d", action, strings.ToUpper(n.Mode), n.Bind, ip, n.Bind)
+}
+
 func (a *App) status() map[string]any {
+	ip := lanClient()
 	a.Lock()
 	defer a.Unlock()
 	states := map[string]string{}
@@ -100,14 +122,20 @@ func (a *App) status() map[string]any {
 				s = w.state.Error
 			} else if w.state.IP != "" {
 				s = fmt.Sprintf("已映射 %s:%d", w.state.IP, w.state.Port)
+				if n.Forward == "upnp" {
+					s = "UPnP 已确认 · " + s
+				}
 			}
 		}
 		if n.Managed && !ready {
 			s = "等待 sing-box 就绪"
 		}
+		if hint := n.forwardHint(ip); hint != "" {
+			s += " · " + hint
+		}
 		states[n.ID] = s
 	}
-	return map[string]any{"nodes": states, "singbox": a.boxStatus, "platform": platform(), "source": a.cfg.Box.Source, "cloud": a.syncStatus, "rev": a.rev, "deployment": a.deployment, "web": a.web}
+	return map[string]any{"lan_ip": ip, "nodes": states, "singbox": a.boxStatus, "platform": platform(), "source": a.cfg.Box.Source, "cloud": a.syncStatus, "rev": a.rev, "deployment": a.deployment, "web": a.web}
 }
 func (a *App) admin() http.Handler {
 	a.Lock()

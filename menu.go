@@ -25,6 +25,7 @@ import (
 var version = "dev"
 
 type serviceStatus struct {
+	LANIP      string            `json:"lan_ip"`
 	Web        webInfo           `json:"web"`
 	Deployment deploymentStatus  `json:"deployment"`
 	Nodes      map[string]string `json:"nodes"`
@@ -446,12 +447,21 @@ func (m *menu) node(n Node, quick bool) error {
 		if n.STUN == "" {
 			n.STUN = "stun.nextcloud.com:3478"
 		}
+		options := []string{"", "upnp", "manual"}
+		how := m.choose("GoHomeEasy 装在哪里？", choiceIndex(n.Forward, options), "主路由器 · 不申请额外端口", "NAS / 内网 Linux · 用 UPnP 自动转发", "NAS / 内网 Linux · 自己在路由器上转发")
+		if how == 0 {
+			return nil
+		}
+		n.Forward = options[how-1]
 		if !quick {
 			n.STUN = m.line("STUN 服务器（地址:端口）", n.STUN, false)
+		}
+		if !quick || n.Forward != "" {
 			n.Bind = m.port("转发监听端口", n.Bind)
 		}
 	} else {
 		n.Bind = 0
+		n.Forward = ""
 		n.STUN = ""
 	}
 	if n.Managed || relay {
@@ -520,6 +530,12 @@ func (m *menu) node(n Node, quick bool) error {
 		m.say("托管 sing-box · 下载源 %s · 代理端口 %d", m.cfg.Box.Source, n.Target)
 	}
 	if relay {
+		if hint := n.forwardHint(m.status.LANIP); hint != "" {
+			m.say("%s。请固定本机局域网地址，仅放行此端口。不要转发 SSH、管理页或文件共享端口。", hint)
+			if n.Forward == "manual" {
+				m.say("先在路由器保存这条规则，再确认节点。程序不会替你更改或验证手动规则。")
+			}
+		}
 		m.say("将在所有 IPv4 接口监听 %d，转至本机 %d。请确认目标启用了认证。", n.Bind, n.Target)
 	} else if n.Managed {
 		m.say("代理将监听所有 IPv4 接口，请检查防火墙。")

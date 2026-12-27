@@ -56,19 +56,20 @@ function updateNodeForm() {
   const managed = $("wManaged").value==="yes", mode=$("wMode").value;
   $("sourceLabel").hidden = !managed;
   $("wExisting").hidden = managed;
+  $("wLan").hidden = mode!=="tcp";
   $("wStatic").hidden = mode!=="static";
   $("targetLabel").hidden = !managed && mode!=="tcp";
-  for (const id of ["wPassword","wMethod","wHost","wPort","wTarget"]) {
+  for (const id of ["wPassword","wMethod","wHost","wPort","wTarget","wBind"]) {
     const field=$(id);
     field.required=!(field.disabled=!!field.closest("[hidden]"));
   }
-  const target=$("wTarget").value;
-  $("wNotice").textContent = (mode==="tcp" ? "在所有 IPv4 接口监听 18001，转发到本机代理端口 "+target+"。" :
+  const target=$("wTarget").value, bind=$("wBind").value;
+  $("wNotice").textContent = (mode==="tcp" ? forwardHint(mode,$("wForward").value,bind)+"在所有 IPv4 接口监听 "+bind+"，转发到本机代理端口 "+target+"。" :
     managed ? "代理在所有 IPv4 接口监听 "+target+"，请检查防火墙。" : "请确认已有代理需要密码。")+
     (managed ? ($("wSource").value==="system" ? "复用系统核心，更新由系统负责。" : "自动匹配 "+latest.platform+"，校验官方摘要。") : "")+
     (config.cloud.url ? "已连接云端，节点就绪后会同步地址和凭据。" : "");
 }
-$("wSource").onchange = $("wMode").onchange = $("wTarget").oninput = updateNodeForm;
+$("wForward").onchange = $("wBind").oninput = $("wSource").onchange = $("wMode").onchange = $("wTarget").oninput = updateNodeForm;
 $("wManaged").onchange=()=>{
   $("wTarget").value = $("wManaged").value==="yes" ? 28001 : 8000;
   $("wPassword").value="";
@@ -78,7 +79,7 @@ $("firstNode").onsubmit = action(async()=>{
   const n={id:"home1",name:$("wName").value.trim(),mode:$("wMode").value,type:"ss",managed:$("wManaged").value==="yes"};
   if (!n.managed) Object.assign(n,{method:$("wMethod").value.trim(),password:$("wPassword").value});
   if (n.managed || n.mode==="tcp") n.target=+$("wTarget").value;
-  if (n.mode==="tcp") Object.assign(n,{bind:18001,stun:"stun.nextcloud.com:3478"});
+  if (n.mode==="tcp") Object.assign(n,{forward:$("wForward").value,bind:+$("wBind").value,stun:"stun.nextcloud.com:3478"});
   if (n.mode==="static") Object.assign(n,{ip:$("wHost").value.trim(),port:+$("wPort").value});
   await api("setup","PUT",{node:n,source:$("wSource").value});
   $("wPassword").value="";

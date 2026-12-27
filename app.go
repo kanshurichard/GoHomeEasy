@@ -209,6 +209,7 @@ type App struct {
 	boxWake, boxUpdate, boxDone chan struct{}
 	boxStatus                   string
 	running                     [32]byte
+	relays                      sync.WaitGroup
 	sync.Mutex
 	ctx        context.Context
 	path       string
@@ -261,23 +262,27 @@ func (a *App) reconcileRelays() {
 		}
 	}
 	for _, n := range a.cfg.Nodes {
-		if n.Managed && !ready || n.Bind == 0 || a.jobs[n.ID] != nil {
+		if a.ctx.Err() != nil || n.Managed && !ready || n.Bind == 0 || a.jobs[n.ID] != nil {
 			continue
 		}
 		ctx, cancel := context.WithCancel(a.ctx)
 		w := &worker{node: n, cancel: cancel}
 		a.jobs[n.ID] = w
-		go traverse(ctx, n, func(m mapping) {
-			a.Lock()
-			defer a.Unlock()
-			if a.jobs[n.ID] == w && w.state != m {
-				changed := w.state.IP != m.IP || w.state.Port != m.Port
-				w.state = m
-				if changed {
-					a.signal()
+		a.relays.Add(1)
+		go func() {
+			defer a.relays.Done()
+			traverse(ctx, n, func(m mapping) {
+				a.Lock()
+				defer a.Unlock()
+				if a.jobs[n.ID] == w && w.state != m {
+					changed := w.state.IP != m.IP || w.state.Port != m.Port
+					w.state = m
+					if changed {
+						a.signal()
+					}
 				}
-			}
-		})
+			})
+		}()
 	}
 }
 func (a *App) change(rev string, mutate func(*Config) error) error {
@@ -325,6 +330,7 @@ func (a *App) active() []Node {
 		if n.IP == "" {
 			continue
 		}
+		n.Forward = ""
 		n.STUN = ""
 		n.Bind = 0
 		n.Target = 0

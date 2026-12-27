@@ -44,6 +44,7 @@ type Node struct {
 	Mode     string `json:"mode,omitempty"`
 	Bind     Port   `json:"bind,omitempty"`
 	Target   Port   `json:"target,omitempty"`
+	Forward  string `json:"forward,omitempty"`
 	STUN     string `json:"stun,omitempty"`
 }
 
@@ -140,6 +141,14 @@ func (n *Node) validate() error {
 	}
 	if !n.TLS {
 		n.SNI = ""
+	}
+	if n.Forward != "" {
+		if (n.Forward != "manual" && n.Forward != "upnp") || (n.Mode != "tcp" && n.Mode != "udp") {
+			return errors.New("NAS 端口转发仅适用于内置 TCP 或 UDP 穿透")
+		}
+		if n.Target < 1024 || n.Target == 5000 || n.Target == 5001 {
+			return errors.New("请使用独立的代理端口（≥ 1024），避开 NAS 管理端口 5000/5001")
+		}
 	}
 	switch n.Mode {
 	case "tcp", "udp":

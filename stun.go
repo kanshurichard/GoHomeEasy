@@ -123,6 +123,11 @@ func serveTCP(ctx context.Context, n Node, publish report) error {
 	defer l.Close()
 	// Use the bound port even when the kernel selected it.
 	n.Bind = Port(l.Addr().(*net.TCPAddr).Port)
+	return withForward(ctx, n, func(ctx context.Context) error {
+		return relayTCP(ctx, n, publish, l)
+	})
+}
+func relayTCP(ctx context.Context, n Node, publish report, l net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go acceptTCP(ctx, l, n, cancel)
@@ -246,6 +251,12 @@ func serveUDP(ctx context.Context, n Node, publish report) error {
 		return err
 	}
 	defer c.Close()
+	n.Bind = Port(c.LocalAddr().(*net.UDPAddr).Port)
+	return withForward(ctx, n, func(ctx context.Context) error {
+		return relayDatagrams(ctx, n, publish, c, server)
+	})
+}
+func relayDatagrams(ctx context.Context, n Node, publish report, c *net.UDPConn, server *net.UDPAddr) error {
 	stop := context.AfterFunc(ctx, func() { c.Close() })
 	defer stop()
 	relay := udpRelay{socket: c, dest: &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: int(n.Target)}, peers: map[netip.AddrPort]*net.UDPConn{}}

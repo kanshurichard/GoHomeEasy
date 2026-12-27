@@ -252,7 +252,14 @@ func serve(path string, c Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
 	a := newApp(ctx, path, c)
-	defer func() { stop(); <-a.boxDone }()
+	defer func() {
+		stop()
+		<-a.boxDone
+		// Wait for in-flight reconciliation before joining lease cleanup.
+		a.Lock()
+		a.Unlock()
+		a.relays.Wait()
+	}()
 	a.web.Note = note
 	if external != nil {
 		if srv := a.serveLAN(ctx, external, lan); srv != nil {
