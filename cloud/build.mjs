@@ -12,3 +12,14 @@ for (const platform of ["CF","AWS"]) {
     } else writeFileSync(file(output), text);
   }
 }
+
+// CloudFormation inline .js uses CommonJS. Ship the exact same stack for console users.
+const stack = JSON.parse(read("stack.json"));
+stack.Resources.Worker.Properties.Code.ZipFile = read("../GoHomeEasy_AWS_Clash.js")
+  .replace(/^import (\{.*\}) from (".*");$/gm, "const $1 = require($2);")
+  .replace("export async function handler(event)", "exports.handler = async function(event)");
+const template = JSON.stringify(stack, null, 2) + "\n";
+const output = "../docs/GoHomeEasy-AWS.json";
+if (process.argv.includes("--check")) {
+  if (read(output) !== template) throw Error("Rebuild " + output);
+} else writeFileSync(file(output), template);

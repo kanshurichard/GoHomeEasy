@@ -106,12 +106,15 @@ func (a *App) status() map[string]any {
 		}
 		states[n.ID] = s
 	}
-	return map[string]any{"nodes": states, "singbox": a.boxStatus, "platform": platform(), "source": a.cfg.Box.Source, "cloud": a.syncStatus, "rev": a.rev}
+	return map[string]any{"nodes": states, "singbox": a.boxStatus, "platform": platform(), "source": a.cfg.Box.Source, "cloud": a.syncStatus, "rev": a.rev, "deployment": a.deployment}
 }
 func (a *App) admin() http.Handler {
 	files, _ := fs.Sub(assets, "web")
 	static := http.FileServer(http.FS(files))
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/provision", a.startDeployment)
+	mux.HandleFunc("PUT /api/setup", a.setup)
+	mux.HandleFunc("POST /api/qr", qrHandler)
 	mux.HandleFunc("POST /api/nat", natHandler())
 	mux.HandleFunc("PUT /api/box", func(w http.ResponseWriter, r *http.Request) {
 		var settings BoxSettings
@@ -200,6 +203,11 @@ func (a *App) admin() http.Handler {
 			return
 		}
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
+			if r.URL.Path == "/GoHomeEasy-AWS.json" {
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprint(w, stackJSON)
+				return
+			}
 			static.ServeHTTP(w, r)
 			return
 		}

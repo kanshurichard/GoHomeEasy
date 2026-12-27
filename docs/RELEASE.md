@@ -13,7 +13,7 @@ sh deploy/release.sh v2.0.0-beta.1
 | install-router.sh | 在 Mac 或 Linux 电脑上运行，通过 SSH 给路由器安装 |
 | install-linux.sh | 在目标机本地安装。配合同目录的架构压缩包使用 |
 | install.sh | 联网引导脚本。待对应版本发布后，自动下载目标机需要的压缩包 |
-| INSTALL.txt | 发布后供用户复制的 curl、wget 命令 |
+| INSTALL.md、INSTALL.txt | 同一份命令，按路由器、Mac、Windows 和下载源区分。每次构建后重新生成 |
 | SHA256SUMS | 软件包校验清单 |
 
 ## 以后确实要公开发布时
@@ -24,6 +24,6 @@ sh deploy/release.sh v2.0.0-beta.1
 sh deploy/release.sh v2.0.0-beta.1 --publish
 ```
 
-每次公开发布使用新标签。发布完成后，在干净的测试机上先运行 INSTALL.txt 的 --verify 校验命令，再测试全新安装和升级。网络安装入口要求 HTTPS 根证书正常，请勿关闭证书校验。镜像选项只用于获取安装包，校验值来自官方安装脚本。
+每次公开发布使用新标签。发布完成后，先在干净的 Linux 测试机运行 `sh install.sh --verify` 校验对应的在线包，再测试全新安装和升级。网络安装入口要求 HTTPS 根证书正常，请勿关闭证书校验。国内镜像同时下载脚本和安装包。请从可信的 Release 说明复制整条命令。命令中固定该次构建的脚本摘要，脚本内固定各架构的安装包摘要。不同 Go 工具链或源码可能生成不同结果，以当次 Release 页面为准。仓库首页用的 INSTALL.md 可以在本地打包后从 dist 对应版本复制到仓库根目录，再提交。
 
 若上传过程中断，请先检查远端标签和发布状态，避免覆盖既有版本。不要因重试删除已公开的发布。

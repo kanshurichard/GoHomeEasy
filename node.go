@@ -236,6 +236,9 @@ func (n Node) clash() map[string]any {
 	return c
 }
 func render(nodes []Node, format string) string {
+	if format == "" {
+		format = "clash"
+	}
 	sort.Slice(nodes, func(i, j int) bool { return nodes[i].ID < nodes[j].ID })
 	var lines []string
 	for _, n := range nodes {

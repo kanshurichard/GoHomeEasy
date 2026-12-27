@@ -26,10 +26,16 @@ The router makes an outbound connection to establish an external address and por
 
 Start with **SS and managed sing-box**. Quick setup generates a password and installs the proxy. No custom domain or certificate is required. Protect the subscription URL and your cloud account.
 
+## Which cloud should I choose?
+
+**Start with Cloudflare Workers outside mainland China.** Setup is simpler if both your router and phone can reach `workers.dev`. For **mainland China**, start with **AWS Lambda in Singapore** (`ap-southeast-1`). Access to `workers.dev` can vary by network. If you already use Cloudflare with a custom domain and know how to configure a route, test that URL on both networks and connect it as an existing endpoint.
+
+Choose just one provider. Both supply an HTTPS address without requiring your own domain. Your phone fetches subscription details from the cloud. NAS transfers go directly to your home. Check actual access and billing before relying on either service. If your existing endpoint works, reuse it.
+
 ## Start at home
 
 1. Check that the NAS opens over home Wi-Fi and note its LAN address. You need root SSH access to a Linux or OpenWrt device at home. Budget about 250 MiB free for managed sing-box and updates.
-2. Extract the complete Linux kit. From its Linux folder on a Mac or Linux computer run the command below, replacing the router address. This detects the router architecture, copies the matching package via SSH, verifies its digest, starts the service and opens the Chinese menu.
+2. After release, [choose a one-line command for a router, macOS Terminal or Windows PowerShell](INSTALL.md). Select GitHub or the third-party ghproxy.net mirror. Each command verifies the script before running it on the router. Use the [release notes](https://github.com/kanshurichard/GoHomeEasy/releases) for the exact build. For offline installation, extract the complete Linux kit. From its Linux folder on a Mac or Linux computer run the command below, replacing the router address. This detects the router architecture, copies the matching package via SSH, verifies its digest, starts the service and opens the Chinese first-run wizard.
 
 ```sh
 sh install-router.sh root@192.168.1.1
@@ -37,9 +43,9 @@ sh install-router.sh root@192.168.1.1
 
 If the kit is already on the router, run `sh install-linux.sh` there. For a small device run `sh install-linux.sh --print` first and copy only the named archive and SHA256SUMS alongside the script. Run it again to repair, upgrade or uninstall. Uninstall retains configuration and keys.
 
-3. Run `gohomeeasy` whenever you need the menu. Choose **1** for quick SS setup. Select built-in traversal, Lucky, or an existing public address. Use **2** to configure a pre-existing proxy instead. Choose **3** to switch between GitHub and a third-party download mirror. Use **6 → 3** to see when the node has an address.
-4. For [automatic provisioning](docs/CLOUD.md) choose **4 → 5** for a scoped Cloudflare token, or **4 → 6** for AWS credentials. Review the resource and billing notice before confirming. The router connects automatically after checking access. For manual setup choose **4 → 4** to generate separate cloud write and read keys. Deploy a [Worker or Lambda](docs/REFERENCE_EN.md#cloud-setup-and-migration) with a platform-provided URL your phone can reach. Choose **4 → 1** to connect the router using the write key. The cloud stores proxy credentials and endpoints. It does not relay your NAS traffic.
-5. Choose **5 → 1** and use the read key to create a private subscription URL. Import it in your phone client, refresh, select the home proxy and turn off Wi-Fi. Open the NAS at its LAN address. Route only your home subnet through that proxy. With a stable reachable endpoint you can instead retrieve the subscription locally over SSH.
+3. The first interactive launch and first web login start a four-step wizard. Use the default managed SS and TCP settings or keep Lucky or an existing proxy. Review the local ports and check the node status. Resume with `gohomeeasy wizard`, menu **9**, or **配置向导**. For web access use **8** for SSH tunnel instructions and sign in at [localhost](http://127.0.0.1:8788/).
+4. Choose **Cloudflare** with a scoped API token, **AWS** with temporary credentials, or **AWS console template** to avoid putting AWS credentials on the router. See the [account and credentials guide](docs/CLOUD_EN.md). Review potential fees before confirming. Automatic setup tests access before syncing. You can also [deploy manually](docs/REFERENCE_EN.md#cloud-setup-and-migration), connect an existing endpoint or defer cloud setup.
+5. Scan the QR code with a subscription-capable client or copy the private subscription URL from the final screen or menu **5 → 1**. The default is a **Clash/Mihomo proxy provider** with a YAML `proxies` list. Add it as a provider to an existing profile. Choose Base64 or raw links for clients that require them. Refresh, select the home proxy and turn off Wi-Fi. Open the NAS at its LAN address. Route only your home subnet through that proxy.
 6. If stuck, choose **6 → 1** or run `gohomeeasy doctor`. Choose **6 → 2** for NAT diagnostics. Try traversal for NAT1–3. For NAT4 check router rewriting and multi-WAN routing before considering other options. An address by itself does not prove inbound reachability.
 
 Keep ports 8787 and 8788 private. Use **8** for SSH tunnel instructions. Never forward the NAS management interface, router admin port or SSH directly. See [protocols, CLI and upgrades](docs/REFERENCE_EN.md) for details.

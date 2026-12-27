@@ -93,7 +93,7 @@ Use sni matching your certificate when the address changes. Advanced options suc
 
 ## Cloud setup and migration
 
-Choose one standalone script from the repository root. SS defaults to generic Base64 links and Clash defaults to a YAML proxies list for Mihomo. Both support all five node types.
+Use [the cloud account guide](CLOUD_EN.md). The first-run wizard, local service and automatic deployments default to Clash. For manual installation choose one standalone script from the repository root. SS defaults to generic Base64 links and Clash defaults to a YAML proxies list for Mihomo. Both support all five node types.
 
 - Cloudflare Workers: paste GoHomeEasy_CF_SS.js or GoHomeEasy_CF_Clash.js, bind KV_NAMESPACE and move any previously hardcoded key to a Worker Secret. [KV reads can lag across locations](https://developers.cloudflare.com/kv/concepts/how-kv-works/).
 - AWS Lambda: paste GoHomeEasy_AWS_SS.js or GoHomeEasy_AWS_Clash.js into index.mjs on Node.js 24.x with index.handler. Use API Gateway for GET and POST at the same URL. Set TABLE_NAME to a DynamoDB table (default Subscription) with a string partition key id. Grant GetItem and [UpdateItem](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.UpdateExpressions.html) on this table. Older PutItem-only writers need a permission change.
@@ -110,7 +110,7 @@ Lucky can still POST directly to the original cloud URL with Content-Type applic
 
 The legacy default id is default and type defaults to ss. Direct cloud updates require full credentials. POST `{"id":"home","delete":true}` to remove a direct entry. Direct entries override router entries with matching IDs. Duplicate names produce HTTP 409. Before the first new write, legacy data can be read in its original format. Back up and replay existing rules after upgrading.
 
-Subscribe with `https://your-endpoint/?api_key=READ_KEY&format=base64`, substituting the actual key. Formats raw and clash are also supported. Use Bearer authorization instead of query keys where available. The local subscription endpoint uses the local Read key. Empty subscriptions return HTTP 204.
+Subscribe with `https://your-endpoint/?api_key=READ_KEY&format=clash`, substituting the actual key. Scan the QR code or paste the URL. Set format=base64 for legacy clients or format=raw for individual links. Use Bearer authorization instead of query keys where available. The local subscription endpoint uses the local Read key. Empty subscriptions return HTTP 204.
 
 ## Development
 

@@ -6,6 +6,7 @@
 <title>GoHomeEasy · 家庭节点管理</title>
 <link rel="stylesheet" href="/style.css">
 <script defer src="/app.js"></script>
+<script defer src="/wizard.js"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -20,10 +21,99 @@
 <label>管理密钥<input id="token" type="password" required autocomplete="off" autofocus></label>
 <button class="primary">登录</button>
 </form>
+<div id="wizard" hidden>
+<div class="bar"><small>首次配置向导</small><button id="pauseSetup">稍后再说，进入管理</button></div>
+<ol id="steps"><li>家庭节点</li><li>检查状态</li><li>云端订阅</li><li>手机验证</li></ol>
+<div class="panel">
+<form id="firstNode" autocomplete="off">
+<h1>从外面连回家</h1>
+<p>推荐使用 Shadowsocks（SS），不用购买域名或申请证书。已有其他协议时，进入管理后选择「添加节点」。</p>
+<label>家里的网络<select id="wMode"><option value="tcp">没有公网 IP · 内置 TCP 穿透</option><option value="lucky">已有 Lucky · 沿用现有穿透</option><option value="static">已有固定入口 · 填写地址</option></select></label>
+<div class="grid" hidden id="wStatic"><label>外网 IP 或域名<input id="wHost"></label><label>外网端口<input type="number" min="1" max="65535" id="wPort"></label></div>
+<label>谁来运行 SS？<select id="wManaged"><option value="yes">自动安装 sing-box 并生成密码（推荐）</option><option value="no">我已经有 SS 服务</option></select></label>
+<label id="sourceLabel">下载线路<select id="wSource"><option value="github">GitHub 官方</option><option value="cn">国内加速镜像 · ghproxy.net（第三方）</option></select></label>
+<div id="wExisting" hidden><label>加密方式<input id="wMethod" value="chacha20-ietf-poly1305"></label><label>已有 SS 密码<input id="wPassword" type="password" autocomplete="off"></label></div>
+<div class="grid"><label>在手机上显示的名字<input id="wName" value="家里" required></label><label id="targetLabel">本机 SS 端口<input type="number" min="1" max="65535" value="28001" id="wTarget"></label></div>
+<p class="note" id="wNotice"></p>
+<button class="primary">保存节点并检查</button>
+</form>
+<div hidden id="checkNode">
+<h1>家里准备好了吗？</h1>
+<div id="wList" aria-live="polite"></div>
+<p id="wBox"></p>
+<div id="wLucky" hidden><p>将同机 Lucky 的规则指向代理端口，设置 POST 到 http://127.0.0.1:8787/，填入下列两项并触发通知。请求头含密钥，请勿转发。</p>
+<select aria-label="Lucky 节点" id="wLuckyNode"></select><div class="bar buttons"><button id="wHeaders">复制请求头</button><button id="wBody">复制请求体</button></div></div>
+<p>首次下载可能需要几分钟。已映射表示已拿到地址，最后还要用手机流量验证。可以先设置订阅。</p>
+<div class="bar buttons"><button class="primary" id="toCloud">下一步 · 云端订阅</button><button id="wRefresh">刷新状态</button><button id="wNat">进入 NAT 检测</button></div>
+</div>
+<div hidden id="chooseCloud">
+<h1>手机怎样找到家？</h1>
+<p>云端保存可用节点地址和代理凭据。照片、电影和文件通过直连传输。选一家即可，两种平台都提供网址。</p>
+<div id="wJob" class="note" role="status" hidden></div>
+<form id="wCloudForm" autocomplete="off">
+<label>按家里和手机常用的网络选择<select id="provider">
+<option value="aws">中国大陆 · 推荐 AWS 新加坡</option>
+<option value="cf">大陆以外 · 推荐 Cloudflare</option>
+<option value="template">AWS 控制台模板 · 不提供 AWS 密钥</option>
+<option value="manual">已有云端 · 直接接入</option>
+</select></label>
+<div id="awsFields">
+<p>中国大陆访问 workers.dev 可能不稳定。优先尝试新加坡，实际以两端能否访问为准。没有部署权限？请选上方「AWS 控制台模板」。</p>
+<details open><summary>注册 AWS 和获取凭据</summary>
+<ol><li><a target="_blank" rel="noopener" href="https://aws.amazon.com/">注册 AWS 国际账号 ↗</a>，验证邮箱，填付款资料并完成电话验证。激活后开启多因素验证和预算提醒。</li>
+<li>已有授权的 <a target="_blank" rel="noopener" href="https://docs.aws.amazon.com/singlesignon/latest/userguide/howtogetcredentials.html">AWS 访问门户 ↗</a>，选账号 → 角色旁的 Access keys，复制临时凭据三项。</li>
+<li>已有专用部署用户，打开 <a target="_blank" rel="noopener" href="https://console.aws.amazon.com/iam/">IAM ↗</a> → Users → 用户名 → Security credentials → Create access key，复制前两项。请勿使用根账号密钥。</li></ol></details>
+<label>区域 · 新加坡<input id="wRegion" value="ap-southeast-1" required></label>
+<label>Access Key ID<input id="wAccess" type="password" required></label>
+<label>Secret Access Key<input id="wSecret" type="password" required></label>
+<label>Session Token · 临时凭据必填<input id="wSession" type="password"></label>
+<p>会创建 CloudFormation 堆栈，包含 HTTP API、Lambda、DynamoDB 和执行角色。</p>
+</div>
+<div id="cfFields" hidden>
+<p>家里和手机都能访问 workers.dev 时配置最简单。已有自定义域名并配置好路由的用户，可选「已有云端」。</p>
+<details open><summary>注册 Cloudflare 和获取令牌</summary>
+<ol><li><a target="_blank" rel="noopener" href="https://dash.cloudflare.com/sign-up">注册账号 ↗</a> 并验证邮箱。在 Workers &amp; Pages 启用 workers.dev 子域。控制台搜索 Copy account ID 复制账号 ID。</li>
+<li>打开 <a target="_blank" rel="noopener" href="https://dash.cloudflare.com/profile/api-tokens">API Tokens ↗</a> → Create Token → Start from scratch → Account policy，选择目标账号。</li>
+<li>分别给 Workers Scripts、Workers KV Storage 授予 Edit（读写）权限。设置短有效期，确认后立即复制令牌。请勿使用 Global API Key。</li></ol></details>
+<label>Account ID · 32 位账号 ID<input id="wAccount" pattern="[0-9a-fA-F]{32}" required></label>
+<label>API Token<input id="wToken" type="password" required></label>
+<p>会创建一个 Worker 和一个 KV 存储空间，并启用 workers.dev。</p>
+</div>
+<div id="templateFields" hidden>
+<ol><li>在 <a href="https://aws.amazon.com/" target="_blank" rel="noopener">AWS 国际站 ↗</a> 注册并验证邮箱、付款信息和电话，启用多因素验证和预算提醒。用有部署权限的身份打开 CloudFormation，选新加坡。</li>
+<li>创建堆栈 → 使用新资源 → 上传模板 <a href="/GoHomeEasy-AWS.json" download>下载 AWS 模板</a>。填写名称，如 ghe-home。</li>
+<li>点击下方按钮生成两把密钥，分别填进 WriteKey 和 ReadKey 并保存在密码管理器。核对费用与角色后提交，等 CREATE_COMPLETE，复制 Outputs 中的 URL。</li></ol>
+<button type="button" id="makePair">生成两把订阅密钥</button>
+<div class="bar buttons" id="copyPair" hidden><button type="button" id="copyWrite">复制 WriteKey</button><button type="button" id="copyRead">复制 ReadKey</button></div>
+</div>
+<div id="manualFields" hidden>
+<label>自己的云端 HTTPS 地址<input id="wURL" type="url" required></label>
+<label>写入密钥 · SECRET_KEY / WriteKey<input type="password" id="wWrite" minlength="16" required></label>
+<label>读取密钥 · READ_KEY / ReadKey<input type="password" id="wRead" required></label>
+</div>
+<p id="wPrivacy">部署凭据只用于这次开通，完成后可撤销。请勿截图或共享。</p>
+<label class="consent"><input type="checkbox" id="wConsent" required><span id="consentText"></span></label>
+<div class="bar buttons"><button class="primary" id="wDeploy">创建并连接</button><button type="button" id="wSkip">暂时只配置本机</button></div>
+</form>
+<button id="cloudBack">返回检查状态</button>
+</div>
+<div hidden id="verifyPhone">
+<h1>用手机流量试一次</h1>
+<p class="note" id="wSync" aria-live="polite"></p>
+<div id="wSubscription">
+<p>等显示已同步至少一个节点，复制链接到自己的客户端。链接含密钥，请勿分享。</p>
+<label id="needRead">读取密钥 · READ_KEY<input type="password" autocomplete="off" id="wReadOnce"></label>
+<label>客户端格式<select id="wFormat"><option value="clash">Clash / Mihomo 代理集合（推荐）</option><option value="base64">通用订阅 · Base64</option><option value="raw">明文节点列表</option></select></label>
+<button id="wCopy" class="primary">复制链接并显示二维码</button>
+<ol><li>在客户端添加代理集合或订阅。Clash 提供节点列表，沿用客户端已有的分流规则。</li><li>关掉 Wi-Fi，刷新订阅并选中回家节点。让家中网段走这个节点。</li><li>打开 NAS 在家时使用的内网地址，例如 192.168.50.20。</li></ol></div>
+<div class="bar buttons"><button id="wFinish" class="primary">完成，进入管理</button><button id="wBack">返回检查</button></div>
+</div>
+</div>
+</div>
 <div hidden id="dashboard">
 <nav><button data-page="nodes" class="active">节点</button><button data-page="box">sing-box</button><button data-page="nat">NAT 检测</button><button data-page="cloud">云端上报</button><button data-page="access">订阅与 Lucky</button></nav>
 <section id="nodes">
-<div class="bar"><h1>家庭节点 <span id="count"></span></h1><button class="primary" id="add">＋ 添加节点</button></div>
+<div class="bar"><h1>家庭节点 <span id="count"></span></h1><div class="bar"><button id="openSetup">配置向导</button><button class="primary" id="add">＋ 添加节点</button></div></div>
 <p id="summary"></p>
 <div class="panel" id="rows"></div>
 <p>“已映射”仅表示 STUN 返回了地址。请用手机移动网络测试代理能否连接。</p>
@@ -54,7 +144,7 @@
 </form>
 </section>
 <section id="cloud" hidden>
-<h1>云端上报</h1>
+<div class="bar"><h1>云端上报</h1><button id="cloudSetup">打开配置向导</button></div>
 <form class="panel" id="syncForm">
 <h2>连接 Worker 或 Lambda</h2>
 <p>保存后会把所有可用节点的地址和代理凭据发到此 HTTPS 地址。请仅使用自己的云端服务。每个云端实例接收一台路由器的完整列表。</p>
@@ -72,7 +162,7 @@
 <label>订阅来源<select id="source"><option value="cloud">云端</option><option value="local">本机后端</option></select></label>
 <label>订阅地址<input id="base" type="url"></label>
 <label id="keyLabel">云端读取密钥 · READ_KEY<input id="key" type="password" autocomplete="off"></label>
-<div class="bar buttons"><button class="primary" data-format="base64">复制通用订阅</button><button data-format="clash">复制 Clash 订阅</button><button data-format="raw">复制明文订阅链接</button></div>
+<div class="bar buttons"><button class="primary" data-format="clash">复制 Clash 链接并扫码</button><button data-format="base64">复制 Base64 订阅</button><button data-format="raw">复制明文订阅链接</button></div>
 </div>
 <div class="panel">
 <h2>接收本机 Lucky 通知</h2>
@@ -108,5 +198,12 @@
 </form>
 </dialog>
 <div id="toast" role="status" hidden></div>
+<dialog id="qrDialog" aria-labelledby="qrTitle">
+<div class="bar"><h2 id="qrTitle">手机扫码添加</h2><button id="qrClose">关闭</button></div>
+<p id="qrHint"></p>
+<canvas id="qrCanvas" aria-label="包含私密订阅链接的二维码"></canvas>
+<p>用客户端的订阅扫码功能。若只支持粘贴，可复制下方链接。二维码和链接都含密钥，请勿分享。2 分钟后自动关闭。</p>
+<input readonly aria-label="完整订阅链接" id="qrLink">
+</dialog>
 </body>
 </html>

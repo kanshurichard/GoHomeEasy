@@ -31,8 +31,8 @@
 | 你现在的情况 | 建议 |
 | --- | --- |
 | 只有家用宽带和一台 OpenWrt 路由器 | 按下方 1～4 步操作，用内置穿透 |
-| Lucky 已经打洞成功 | 保留原规则。第 2 步选 Lucky，按提示接入 |
-| 家里已经有 SS 服务 | 选「节点管理 → 添加节点 → 我已有服务」，填写现有密码、加密方式和端口，省去下载 sing-box |
+| Lucky 已经打洞成功 | 保留原规则。在向导中选 Lucky，按提示接入 |
+| 家里已经有 SS 服务 | 在向导中选「我已经有 SS 服务」或「已有代理」，填写现有密码、加密方式和端口，省去下载 sing-box |
 | 已经能从公网通过固定端口连回家 | 直接用现有 VPN 或代理即可。只有想统一管理多个节点时，才需要本项目的「固定地址」功能 |
 | 只想继续用旧版 Lucky 直接通知云端 | 无需安装路由器后端。[沿用旧配置](docs/REFERENCE_CN.md#云端与旧版迁移) |
 
@@ -42,24 +42,39 @@
 
 先在家里连上 Wi-Fi，确认能打开 NAS，记下它的地址。准备一台可以通过 SSH 登录的 OpenWrt 或 Linux 设备。登录账户需要 root 权限。新装 sing-box 建议留出 250 MiB 空间，空间不足时优先沿用已有代理。
 
-**推荐用电脑安装。** 解压完整的安装包，在 Mac 或 Linux 终端进入解压出的 Linux 目录，执行下面一行。把地址改成你平时登录路由器用的地址。
+**联网一键安装**　打开[路由器、Mac 和 Windows 的六条命令](INSTALL.md)，只复制其中一条。Mac 用终端，Windows 用 PowerShell，按提示输入路由器 IP。两个版本都会把程序装到家里的路由器。路由器能连 GitHub 就用官方源，连不上就选国内镜像。请从可信来源取得完整命令，命令会先校验脚本再执行。
+
+| 下载线路 | 脚本地址（对应版本发布后生效） |
+| --- | --- |
+| GitHub | [官方安装脚本](https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh) |
+| 国内镜像 | [ghproxy.net 第三方加速](https://ghproxy.net/https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.1/install.sh) |
+
+若校验不通过，先检查[对应版本发布页](https://github.com/kanshurichard/GoHomeEasy/releases)的完整命令。未发布或两条线路都无法访问时，使用下方离线安装。
+
+**离线安装。** 解压完整的安装包，在 Mac 或 Linux 终端进入解压出的 Linux 目录，执行下面一行。把地址改成你平时登录路由器用的地址。
 
 ```sh
 sh install-router.sh root@192.168.1.1
 ```
 
-第一次连接请核对设备指纹，按提示输入路由器密码。脚本自动选好 CPU 架构，只把需要的文件传到路由器。安装好后会打开中文菜单。以后通过 SSH 登录路由器，运行 `gohomeeasy` 即可再次打开，命令名未被占用时也可用 `ghe`。
+第一次连接请核对设备指纹，按提示输入路由器密码。脚本自动选好 CPU 架构，只把需要的文件传到路由器。首次安装会自动打开中文配置向导。以后通过 SSH 登录路由器，运行 `gohomeeasy` 即可再次打开，命令名未被占用时也可用 `ghe`。
 
 **已经把安装包放在路由器上？** 进入 Linux 目录执行 `sh install-linux.sh`。也可以只上传 install-linux.sh，先运行 `sh install-linux.sh --print`，再把它显示的压缩包和 SHA256SUMS 放到同一目录。再次执行安装脚本可以选择升级、修复或卸载。卸载默认保留配置和密钥。
 
 ## 2　建立回家节点
 
-打开菜单后，如果 GitHub 下载慢，可先选 **3 → 2** 使用第三方加速镜像。程序会校验官方文件摘要。你也可以随时切回 GitHub。
+**命令行和网页任选一个。** 首次运行 `gohomeeasy` 或首次登录网页，都会从向导开始。可以中途暂停，已保存的节点在两边通用。用 `gohomeeasy wizard`、菜单 **9** 或网页「配置向导」继续。已有节点的老用户会直接进入管理页。
 
-1. 选 **1 快速配置回家节点**。名称可以直接按回车。
-2. 选 **1 没有公网 IP**。第一次使用一般直接按回车即可。如果已用 Lucky，改选 **2**。
-3. 核对监听端口，输入 `y` 保存。首次会下载 sing-box，请稍等。数字 `0` 返回，填错时输入 `/q` 取消。
-4. 选 **6 → 3** 查看节点。内置穿透看到「已映射」表示拿到了外部地址。还需完成第 4 步验证手机能否连入。
+**想用网页？** 在路由器上运行 `gohomeeasy keys`，私下记好 Admin 管理密钥。在电脑上另开终端，换成路由器地址运行下面一行，保持窗口打开。
+
+```sh
+ssh -N -L 127.0.0.1:8788:127.0.0.1:8788 root@192.168.1.1
+```
+
+在这台电脑打开 [本机管理页](http://127.0.0.1:8788/)，用 Admin 登录。用完退出管理，在终端按 Ctrl+C 断开。
+
+1. **家庭节点**　没有代理就用默认的 SS 和内置 TCP 穿透。下载 sing-box 默认走 GitHub，下载慢可改用国内第三方镜像。两条线路都按设备架构选包并校验官方摘要。
+2. **检查状态**　核对端口再保存。首次下载需要时间。「已映射」表示拿到了外部地址。可以继续配置订阅，最后用手机流量验证。需要排查时，在菜单 **6** 或网页「NAT 检测」查看结果。
 
 **已经用 Lucky 的用户**，请把原有穿透规则指向刚才设置的本机代理端口。选 **5 → 3**，复制通知地址、请求头和请求体到同一台设备的 Lucky，触发一次通知。看到「等待 Lucky」说明还没收到通知。若 Lucky 已给原 SS 服务做穿透，请走「我已有服务」，避免两套程序占同一端口。
 
@@ -67,40 +82,39 @@ sh install-router.sh root@192.168.1.1
 
 ## 3　让手机在外面找到家
 
-只需设置一次。如果有现成的新版云端服务，直接跳到下面的「连接路由器」。
+**在中国大陆用，优先选 AWS 新加坡。两端都在大陆以外，优先选 Cloudflare。** 选一家就够了。路由器要能上报，手机关掉 Wi-Fi 后也要能刷新订阅。选择云端只影响订阅更新，家里的视频不会绕到新加坡。
 
-**先选手机能访问的地址。** 能访问 Cloudflare 提供的 workers.dev 时可从方案 A 开始。访问不稳定时可以选择方案 B。两种方案都能使用平台提供的地址，不必自己买域名。请留意服务商计费及用量。
+| 你的情况 | 向导第 3 步怎么选 |
+| --- | --- |
+| 家里或手机常在中国大陆，没有自己的域名 | **AWS 新加坡**（`ap-southeast-1`）。大陆网络访问 `workers.dev` 可能不稳定。新注册且没有部署密钥，建议选 **AWS 控制台模板** |
+| 两端都在大陆以外，能用 `workers.dev`，想少做几步 | **Cloudflare**。准备 Account ID 和一个短期 API Token 即可 |
+| 在大陆已有托管在 Cloudflare 的域名，会配置路由 | 可以用 Worker 绑定自己的域名。确认两端可访问后，选「已有云端」填写自定义 HTTPS 地址 |
+| 已有可正常更新的 GoHomeEasy 云端 | 直接接入，避免重复开通。旧版先看[迁移说明](docs/REFERENCE_CN.md) |
 
-### 推荐用菜单自动部署
+**还没有账号？** 打开[从注册到第一次同步](docs/CLOUD.md)，按自己选的路线操作。两家都提供默认网址，无需另买域名。没有云端也能暂时保存本机配置，以后再补。
 
-| 已有什么账号 | 在路由器选什么 | 需要提供什么 |
-| --- | --- | --- |
-| Cloudflare | **4 → 5** | 限定在自己账号的 API Token。首次先在 Workers 控制台启用 workers.dev |
-| AWS | **4 → 6** | 区域和一组访问密钥。临时凭据还需要 Session Token。设备已登录 AWS CLI 时可直接选用 |
+- [AWS 注册和控制台模板](docs/CLOUD.md#aws)适合第一次使用 AWS 的人。[已有部署权限](docs/CLOUD.md#aws-keys)可让向导全自动创建，也可用菜单 **4 → 6**。
+- [注册 Cloudflare 和创建令牌](docs/CLOUD.md#cf)后可直接在向导里开通，也可用菜单 **4 → 5**。
 
-**Cloudflare 怎么建令牌？** 在 [API Tokens](https://dash.cloudflare.com/profile/api-tokens) 创建自定义令牌，资源只选自己的一个账号。给予 Workers Scripts 和 Workers KV Storage 的编辑权限。加上 Account Settings 读取权限，程序就可以自动查找账号。也可以不加这项权限，改为手填控制台里的 Account ID。请勿使用全局 API Key。
-
-**只在路由器终端输入部署凭据。** 程序会先列出将创建的资源，确认后新建独立实例，生成两把订阅密钥，并测试未授权访问是否被拒绝。验证成功后自动连接本机，跳到第 4 步。部署令牌不写入配置，部署后可撤销。新生成的订阅密钥保存在设备上，请像保管密码一样保护配置目录。
-
-遇到失败先查看刚才显示的资源名，避免重复开通和计费。可在 [自动部署及清理说明](docs/CLOUD.md) 查看权限、恢复和删除方法。
+自动部署前会列出资源及费用提醒。确认后会创建资源，验证读取权限，通过后再同步可用节点和代理凭据。部署凭据不会写入配置。**开通失败先核对同名资源，避免重复计费。** 已在向导中连接的用户可直接跳到第 4 步。
 
 ### 已有云端或希望手动配置
 
 已有 GoHomeEasy 云端的用户，直接选择 **4 → 1** 接入。手动新建时，在路由器菜单选 **4 → 4** 生成两把密钥，保存在密码管理器。第一把 `SECRET_KEY` 给家里的路由器更新地址，第二把 `READ_KEY` 给手机读取订阅。请勿把两者填成一样。
 
-### 方案 A　Cloudflare Workers
-
-1. 登录 [Cloudflare 控制台](https://dash.cloudflare.com/)，创建一个 KV 存储空间，名称可以叫 GoHomeEasy。
-2. 新建 Worker，打开代码编辑器，粘贴安装包里的 [GoHomeEasy_CF_SS.js](GoHomeEasy_CF_SS.js) 全部内容，部署。
-3. 在这个 Worker 上添加 [KV 绑定](https://developers.cloudflare.com/kv/concepts/kv-bindings/)，变量名填写 `KV_NAMESPACE`，选中第一步的空间。
-4. 在 Worker 设置里添加两个[机密变量](https://developers.cloudflare.com/workers/configuration/secrets/)，名称分别为 `SECRET_KEY` 和 `READ_KEY`，粘贴刚才对应的值。部署后复制平台给你的 [HTTPS 地址](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)。
-
-### 方案 B　AWS Lambda
+### 方案 A　AWS Lambda（中国大陆首选新加坡）
 
 1. 在同一区域创建 DynamoDB 表 `Subscription`，分区键为字符串 `id`。
-2. 创建 Node.js 24.x 的 Lambda，把 [GoHomeEasy_AWS_SS.js](GoHomeEasy_AWS_SS.js) 粘贴到 index.mjs，处理器为 `index.handler`。
+2. 创建 Node.js 24.x 的 Lambda，把 [GoHomeEasy_AWS_Clash.js](GoHomeEasy_AWS_Clash.js) 粘贴到 index.mjs，处理器为 `index.handler`。
 3. 添加环境变量 `SECRET_KEY`、`READ_KEY` 和 `TABLE_NAME=Subscription`。给执行角色授予这张表的 GetItem 和 UpdateItem 权限。
 4. 部署并添加 [API Gateway HTTP API](https://docs.aws.amazon.com/lambda/latest/dg/services-apigateway.html)，让同一路径接收 GET 和 POST。脚本用上面的密钥验证请求。复制完整 HTTPS 地址，保留路径。
+
+### 方案 B　Cloudflare Workers（大陆以外首选）
+
+1. 登录 [Cloudflare 控制台](https://dash.cloudflare.com/)，创建一个 KV 存储空间，名称可以叫 GoHomeEasy。
+2. 新建 Worker，打开代码编辑器，粘贴安装包里的 [GoHomeEasy_CF_Clash.js](GoHomeEasy_CF_Clash.js) 全部内容，部署。
+3. 在这个 Worker 上添加 [KV 绑定](https://developers.cloudflare.com/kv/concepts/kv-bindings/)，变量名填写 `KV_NAMESPACE`，选中第一步的空间。
+4. 在 Worker 设置里添加两个[机密变量](https://developers.cloudflare.com/workers/configuration/secrets/)，名称分别为 `SECRET_KEY` 和 `READ_KEY`，粘贴刚才对应的值。部署后复制平台给你的 [HTTPS 地址](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)。
 
 ### 连接路由器
 
@@ -108,8 +122,8 @@ sh install-router.sh root@192.168.1.1
 
 ## 4　手机关掉 Wi-Fi，试着打开 NAS
 
-1. 在路由器菜单选 **5 → 1**。确认云端地址。自动部署会使用已保存的读取密钥，手动部署需要输入第二把密钥。使用 Shadowrocket 选「通用订阅」，使用 Mihomo 选「Clash 代理集合」。
-2. 只复制生成的完整链接。在 Shadowrocket 中点右上角 ＋，选择 Subscribe（订阅），粘贴并刷新。Mihomo 用户请作为代理集合导入。确认出现刚才取名的节点。
+1. 在向导最后一步生成私密链接和二维码。用手机应用内的「扫码添加订阅」扫描，或粘贴完整链接。二维码和链接都能读取代理凭据，请勿转发。也可从菜单 **5 → 1**、网页「订阅与 Lucky」重新获取。自动部署已保存读取密钥，手动部署若有提示，填写 `READ_KEY`。
+2. **默认使用 Clash / Mihomo 代理集合。** 在支持代理集合的客户端新增 HTTP 来源，粘贴链接并刷新。这个 YAML 提供 `proxies` 节点列表，继续用你现有的分流规则。SS、Trojan、VLESS、VMess 和 Hysteria2 可以放在同一订阅里，具体支持取决于客户端内核。使用 Shadowrocket 等习惯导入通用链接的客户端，可改选 Base64。需要逐条导入时选明文列表。
 3. 关闭手机 Wi-Fi，选中回家节点并启用代理。先用手机流量打开第 1 步记下的 NAS 地址。**能看到家里的登录页就完成了。**
 4. 建议只让访问家里的流量走这个节点。例如家里设备都在 `192.168.50.x`，子网掩码为 `255.255.255.0`，就把 `IP-CIDR,192.168.50.0/24` 指向回家节点，放在本地直连规则之前。请换成自家的网段。
 

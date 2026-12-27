@@ -13,6 +13,8 @@ GoHomeEasy 面向没有公网 IPv4、希望从外面直连家中局域网的用�
 
 ## 安装与登录
 
+首次运行 `gohomeeasy` 和首次网页登录默认进入向导。已有配置可用 `gohomeeasy wizard`、菜单 9 或网页「配置向导」继续。非交互子命令不触发向导。中国大陆优先试 AWS 新加坡，其他地区优先用 Cloudflare。详见[账号注册与凭据指南](CLOUD.md)。
+
 **自动选包** · 如果设备空间充足，将完整 Linux 目录放在设备的私有目录中，进入目录运行 `sh install-linux.sh` 即可自动识别架构、核对 SHA256SUMS 并安装。空间紧张时只复制 install-linux.sh，运行 `sh install-linux.sh --print` 查看需要的文件名，再复制对应压缩包和 SHA256SUMS，运行安装脚本。请从可信来源获取安装脚本和校验清单。安装完成后运行 `gohomeeasy keys`，跳至第 3 步。也可以按下面的步骤手动选包。
 
 1. 在路由器上运行 `uname -m`。常用对应关系为 x86_64 → amd64、aarch64 → arm64、armv7l → armv7、armv6l → armv6、i686 → 386。MIPS 需查看固件架构，`mipsel` 选 mipsle，大端选 mips。安装包采用静态编译，ARM 32 位和 MIPS 使用软浮点。请先确认闪存空间、系统时间和 HTTPS 根证书。
@@ -85,7 +87,7 @@ CLI 也可以用下列 node.json 和 `gohomeeasy put < node.json` 启用托管�
 
 无公网地址时，可让路由器主动上报云端，手机通过云端 HTTPS 获取订阅。手机连接代理之前必须能访问订阅地址。使用自管 HTTPS 反代时仅代理本机 8787 的订阅 GET，停用 URL 查询日志。如无需云端，配置可留空。
 
-1. 选择一种部署。四个根目录脚本均可直接复制。文件名中的 SS 表示默认输出通用 Base64，Clash 默认输出 YAML，两者均支持所有协议与格式切换。
+1. 选择一种部署。四个根目录脚本均可直接复制。本机和自动部署默认 Clash YAML。手动部署优先选文件名带 Clash 的版本，旧版 SS 文件保留 Base64 默认值。两者均支持所有协议与格式切换。
    - Cloudflare Workers 使用 GoHomeEasy_CF_SS.js 或 GoHomeEasy_CF_Clash.js，绑定名为 KV_NAMESPACE 的 KV。**旧代码写死的密钥需移入 Worker Secret**。KV 跨区域读取[可能有延迟](https://developers.cloudflare.com/kv/concepts/how-kv-works/)。
    - AWS Lambda 使用 Node.js 24.x，复制 GoHomeEasy_AWS_SS.js 或 GoHomeEasy_AWS_Clash.js 到 index.mjs，处理器为 index.handler。创建 DynamoDB 表 Subscription，分区键 id 为字符串。配置 TABLE_NAME，只给该表 GetItem 和 [UpdateItem](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.UpdateExpressions.html) 权限。旧版只有 PutItem 的需更新。通过 API Gateway HTTP API 将 GET 和 POST 接到同一路径。
 2. 配置 SECRET_KEY（写）和 READ_KEY（读），分别用 `openssl rand -hex 32` 生成。兼容旧版，省略 READ_KEY 时沿用 SECRET_KEY，此时订阅持有者也能写入。新部署请分开。不要使用示例密钥或管理密钥。
@@ -98,7 +100,7 @@ CLI 也可以用下列 node.json 和 `gohomeeasy put < node.json` 启用托管�
 
 省略 id 时写入 default；省略 type 时为 ss。Lucky 直发云端必须带完整凭据，更新同一 id 保留其他节点。以相同写入密钥 POST `{"id":"home","delete":true}` 删除云端直报节点。与路由器快照同 id 时直报优先，名称冲突会返回 409。首次写入新格式之前，脚本可读取旧版同格式数据，之后只读取新数据。升级前备份，升级后重新触发各条旧规则。
 
-5. 「订阅与 Lucky」输入云端 READ_KEY 后复制链接。通用订阅 `https://你的地址/?api_key=读取密钥`，追加 `&format=clash` 或 `&format=raw`，也可指定 `base64`。支持请求头的客户端可用 `Authorization: Bearer 读取密钥` 代替 URL 密钥。本机 8787 用本地 Read / Write 密钥。无可用节点返回 204。Clash 输出为 proxies 片段，可用作 Mihomo 代理集合。按家中网段添加分流规则，例如只将 192.168.50.0/24 交给回家节点，避免与外地局域网冲突。
+5. 「订阅与 Lucky」输入云端 READ_KEY 后复制链接或扫码。默认链接 `https://你的地址/?api_key=读取密钥&format=clash`，也可将格式改为 `raw` 或 `base64`。旧客户端依赖本机原有默认格式时请显式填写 `format=base64`。支持请求头的客户端可用 `Authorization: Bearer 读取密钥` 代替 URL 密钥。本机 8787 用本地 Read / Write 密钥。无可用节点返回 204。Clash 输出为 proxies 片段，可用作 Mihomo 代理集合。按家中网段添加分流规则，例如只将 192.168.50.0/24 交给回家节点，避免与外地局域网冲突。
 
 ## 协议与 CLI
 

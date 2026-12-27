@@ -25,6 +25,7 @@ type Cloud struct {
 	Key     string `json:"key"`
 }
 type Config struct {
+	Setup string      `json:"setup,omitempty"`
 	Box   BoxSettings `json:"box"`
 	Admin string      `json:"admin,omitempty"`
 	Read  string      `json:"read"`
@@ -192,6 +193,7 @@ type worker struct {
 	state  mapping
 }
 type App struct {
+	deployment                  deploymentStatus
 	boxWake, boxUpdate, boxDone chan struct{}
 	boxStatus                   string
 	running                     [32]byte
@@ -280,7 +282,8 @@ func (a *App) change(rev string, mutate func(*Config) error) error {
 	if e := c.validate(); e != nil {
 		return e
 	}
-	if c.Box == a.cfg.Box && c.Cloud == a.cfg.Cloud && c.Admin == a.cfg.Admin && c.Read == a.cfg.Read && c.Write == a.cfg.Write && slices.Equal(c.Nodes, a.cfg.Nodes) {
+	same := c.Box == a.cfg.Box && c.Cloud == a.cfg.Cloud && c.Admin == a.cfg.Admin && c.Read == a.cfg.Read && c.Write == a.cfg.Write && slices.Equal(c.Nodes, a.cfg.Nodes)
+	if same && c.Setup == a.cfg.Setup {
 		return nil
 	}
 	if e := save(a.path, c); e != nil {
@@ -288,7 +291,9 @@ func (a *App) change(rev string, mutate func(*Config) error) error {
 	}
 	a.cfg = c
 	a.rev = token()
-	a.reconcile()
+	if !same {
+		a.reconcile()
+	}
 	return nil
 }
 

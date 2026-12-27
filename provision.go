@@ -14,7 +14,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -25,13 +24,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/cloudformation/types"
 )
 
-//go:embed GoHomeEasy_CF_SS.js
+//go:embed GoHomeEasy_CF_Clash.js
 var workerScript string
 
-//go:embed GoHomeEasy_AWS_SS.js
-var lambdaScript string
-
-//go:embed cloud/stack.json
+//go:embed docs/GoHomeEasy-AWS.json
 var stackJSON string
 
 type providerAuth struct {
@@ -162,14 +158,7 @@ func (p *provisioning) createCF(ctx context.Context) error {
 	}
 	return p.cf(ctx, "POST", script+"/subdomain", "application/json", strings.NewReader(`{"enabled":true,"previews_enabled":false}`), nil)
 }
-func stackTemplate() string {
-	// Lambda inline .js is CommonJS. Keep the deployed logic identical to the standalone module.
-	s := strings.Replace(lambdaScript, `import { DynamoDBClient } from "@aws-sdk/client-dynamodb";`, `const { DynamoDBClient } = require("@aws-sdk/client-dynamodb");`, 1)
-	s = strings.Replace(s, `import { DynamoDBDocumentClient, GetCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";`, `const { DynamoDBDocumentClient, GetCommand, UpdateCommand } = require("@aws-sdk/lib-dynamodb");`, 1)
-	s = strings.Replace(s, "export async function handler(event)", "exports.handler = async function(event)", 1)
-	code, _ := json.Marshal(s)
-	return strings.Replace(stackJSON, `"__CODE__"`, string(code), 1)
-}
+func stackTemplate() string { return stackJSON }
 
 var awsRegion = regexp.MustCompile("^(us|eu|af|ap|ca|me|sa|il|mx)-[a-z]+-[1-9]$")
 
@@ -243,7 +232,7 @@ func (p *provisioning) verify(ctx context.Context) error {
 	return errors.New("云端已创建，读取权限或连通性尚未通过检查。没有发送家庭节点，请检查地址后手动连接")
 }
 
-// Credentials for deployment never go to the local daemon or the receipt.
+// Both clients use the same authenticated loopback deployment job.
 // The receipt contains only the generated subscription keys and endpoint.
 func (m *menu) provision(provider string, interactive, apply bool) error {
 	if provider != "cf" && provider != "aws" {
@@ -270,6 +259,7 @@ func (m *menu) provision(provider string, interactive, apply bool) error {
 		if !m.terminal {
 			return errors.New("交互部署需要终端。自动化请使用 deploy 子命令")
 		}
+		m.credentialHelp(provider)
 		if provider == "cf" {
 			auth.Account = m.line("Account ID（令牌只管理一个账号且可读账号信息时可留空）", "", false)
 			auth.Token = m.line("Cloudflare API Token（不回显）", "", true)
@@ -296,49 +286,37 @@ func (m *menu) provision(provider string, interactive, apply bool) error {
 			return nil
 		}
 	} else {
-		auth = providerAuth{Token: os.Getenv("CLOUDFLARE_API_TOKEN"), Account: os.Getenv("CLOUDFLARE_ACCOUNT_ID"), Region: os.Getenv("AWS_REGION"), Access: os.Getenv("AWS_ACCESS_KEY_ID"), Secret: os.Getenv("AWS_SECRET_ACCESS_KEY"), Session: os.Getenv("AWS_SESSION_TOKEN")}
-	}
-	p := provisioning{name: "ghe-" + token()[:16], cloud: Cloud{Key: token(), ReadKey: token()}, auth: auth, client: cloudClient(), output: m.output}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
-	defer cancel()
-	path := filepath.Join(filepath.Dir(m.path), p.name+".json")
-	f, e := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if e != nil {
-		return e
-	}
-	defer f.Close()
-	write := func() error {
-		b, _ := json.Marshal(p.cloud)
-		if _, err := f.WriteAt(b, 0); err != nil {
-			return err
+		if provider == "cf" {
+			auth = providerAuth{Token: os.Getenv("CLOUDFLARE_API_TOKEN"), Account: os.Getenv("CLOUDFLARE_ACCOUNT_ID")}
+		} else {
+			auth = providerAuth{Region: os.Getenv("AWS_REGION"), Access: os.Getenv("AWS_ACCESS_KEY_ID"), Secret: os.Getenv("AWS_SECRET_ACCESS_KEY"), Session: os.Getenv("AWS_SESSION_TOKEN")}
 		}
-		if err := f.Truncate(int64(len(b))); err != nil {
-			return err
-		}
-		return f.Sync()
 	}
-	if e = write(); e != nil {
-		return e
-	}
-	m.say("资源名 %s · 连接信息保存在 %s，请勿公开。", p.name, path)
-	if provider == "cf" {
-		e = p.createCF(ctx)
-	} else {
-		e = p.createAWS(ctx)
-	}
-	if err := write(); err != nil {
+	var job deploymentStatus
+	if err := m.call("POST", "provision", deploymentRequest{provider, auth, true}, &job); err != nil {
 		return err
 	}
-	if e != nil {
-		return fmt.Errorf("%w。请先核对云端是否有同名资源，避免重复创建", e)
+	name := job.Name
+	m.say("资源名 %s · 连接信息保存在配置目录下的 %s.json，请勿公开。", name, name)
+	last := ""
+	for job.Running {
+		if job.Message != last {
+			m.say("%s", job.Message)
+			last = job.Message
+		}
+		time.Sleep(time.Second)
+		var status serviceStatus
+		if err := m.call("GET", "status", nil, &status); err != nil {
+			return fmt.Errorf("%w。后台可能仍在部署，请检查 %s", err, name)
+		}
+		job = status.Deployment
+		if job.Name != name {
+			return fmt.Errorf("部署状态已变化，请先核对 %s", name)
+		}
 	}
-	m.say("正在验证 HTTPS 地址和读取权限…")
-	if e = p.verify(ctx); e != nil {
-		return e
+	if !job.Success {
+		return errors.New(job.Message)
 	}
-	if e = m.change("PUT", "cloud", p.cloud); e != nil {
-		return fmt.Errorf("已创建云端，连接本机失败，可用 gohomeeasy cloud < %s 重试。%w", path, e)
-	}
-	m.say("✓ 云端连接成功。等待状态变为已同步，再选 5 → 1 生成手机订阅。")
+	m.say("✓ %s。等待已同步后生成手机订阅。", job.Message)
 	return nil
 }

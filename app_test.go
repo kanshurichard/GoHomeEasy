@@ -73,10 +73,13 @@ func TestAPI(t *testing.T) {
 	if !strings.Contains(raw, "[2001:db8::1]:443") || !strings.Contains(raw, "test.example:8888") || strings.Count(raw, "\n") != 2 {
 		t.Fatal(raw)
 	}
-	if check(sub, "GET", "/", c.Read, "", 200) != b64(raw) {
+	if check(sub, "GET", "/?format=base64", c.Read, "", 200) != b64(raw) {
 		t.Fatal("mismatch")
 	}
 	yaml := check(sub, "GET", "/?format=clash", c.Read, "", 200)
+	if check(sub, "GET", "/", c.Read, "", 200) != yaml || !strings.HasPrefix(yaml, "proxies:\n") {
+		t.Fatal("default must be Clash")
+	}
 	if !strings.Contains(yaml, "汉字@#/%") || !strings.Contains(yaml, "aes-256-gcm") {
 		t.Fatal(yaml)
 	}

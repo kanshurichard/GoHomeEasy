@@ -76,13 +76,14 @@ async function refresh() {
 async function statusUpdate() {
   const result = await api("status");
   if (result.rev !== rev) {
-    if (dialog.open || !$("cloud").hidden || !$("box").hidden) { show("配置已更新，重新载入后再修改"); return; }
+    if (dialog.open || (!$("dashboard").hidden && (!$("cloud").hidden || !$("box").hidden))) { show("配置已更新，重新载入后再修改"); return; }
     return refresh();
   }
   for (const [id,s] of Object.entries(result.nodes)) {
     const element = $("status-"+id);
     if (element) element.textContent = s;
   }
+  wizardStatus(result);
   $("boxStatus").textContent = result.singbox;
   $("platform").textContent = "自动识别的下载架构 · "+result.platform;
   $("result").textContent = "云端上报 · "+result.cloud;
@@ -94,6 +95,7 @@ $("login").onsubmit = action(async()=>{
   $("token").value = "";
   $("login").hidden = true;
   $("dashboard").hidden = $("logout").hidden = false;
+  if (config.setup==="started" || (!config.setup && !config.nodes.length)) startWizard();
   clearInterval(polling);
   polling = setInterval(()=>statusUpdate().catch(()=>show("无法连接本机服务")),5000);
 });
@@ -194,7 +196,7 @@ document.querySelectorAll("[data-format]").forEach(b=>b.onclick = action(async()
   if (u.protocol !== "https:" && !(local && u.origin === "http://127.0.0.1:8787")) throw Error("请使用 HTTPS 地址");
   u.searchParams.set("api_key",key);
   u.searchParams.set("format",b.dataset.format);
-  await copy(u.href);
+  await presentLink(u.href,local);
 }));
 $("headers").onclick = action(()=>copy("Content-Type: application/json\nAuthorization: Bearer "+config.write));
 $("payload").onclick = action(()=>copy(JSON.stringify({id:$("lucky").value,ip:"#{ip}",port:"#{port}"})));
@@ -262,3 +264,36 @@ $("boxUpdate").onclick = action(async()=>{
   await api("box/update","POST");
   show("已请求检查更新并重载服务");
 });
+
+let qrTimer;
+async function presentLink(link, local) {
+  const modal=$("qrDialog"), canvas=$("qrCanvas");
+  const copied = navigator.clipboard?.writeText(link).then(()=>true,()=>false);
+  $("qrLink").value=link;
+  $("qrHint").textContent="正在生成…";
+  canvas.hidden=true;
+  modal.showModal();
+  qrTimer=setTimeout(()=>modal.close(),120000);
+  const hint=local ? "仅本机测试。手机无法通过 127.0.0.1 连接，请改用云端订阅。" :
+    (await copied ? "链接已复制。请保护剪贴板中的密钥。" : "请手动复制下方链接。");
+  try {
+    const bits=await api("qr","POST",{link});
+    if (!modal.open || $("qrLink").value!==link) return;
+    const scale=8;
+    canvas.width=canvas.height=bits.length*scale;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="white";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="black";
+    bits.forEach((row,y)=>row.forEach((black,x)=>{if(black)ctx.fillRect(x*scale,y*scale,scale,scale);}));
+    canvas.hidden=false;
+    $("qrHint").textContent=hint;
+  } catch(e) { $("qrHint").textContent=hint+" "+e.message; }
+}
+$("qrLink").onclick=()=>$("qrLink").select();
+$("qrClose").onclick=()=>$("qrDialog").close();
+$("qrDialog").onclose=()=>{
+  clearTimeout(qrTimer);
+  $("qrCanvas").width=0;
+  $("qrLink").value="";
+};

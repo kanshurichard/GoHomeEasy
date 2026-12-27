@@ -22,7 +22,8 @@ import (
 const adminAddr = "127.0.0.1:8788"
 const publicAddr = "127.0.0.1:8787"
 const usage = `gohomeeasy [-config /etc/gohomeeasy/config.json] COMMAND
-  menu                 打开交互式管理菜单
+  menu                 打开交互式管理菜单，首次进入向导
+  wizard               继续配置向导
   doctor               检查本机服务、代理和订阅
   version              显示版本
   init                 创建配置与随机密钥
@@ -62,7 +63,7 @@ func lock(path string) (*os.File, error) {
 }
 func run(path string, args []string) error {
 	if len(args) == 0 && term.IsTerminal(int(os.Stdin.Fd())) {
-		return menuCLI(path)
+		return menuCLI(path, false)
 	}
 	if len(args) == 0 || args[0] == "help" {
 		fmt.Println(usage)
@@ -73,8 +74,10 @@ func run(path string, args []string) error {
 	case "version":
 		fmt.Println(version)
 		return nil
+	case "wizard":
+		return menuCLI(path, true)
 	case "menu":
-		return menuCLI(path)
+		return menuCLI(path, false)
 	case "deploy":
 		if len(args) < 2 || len(args) > 3 || len(args) == 3 && args[2] != "--apply" {
 			return errors.New(usage)

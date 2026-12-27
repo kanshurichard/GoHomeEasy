@@ -25,30 +25,33 @@ import (
 var version = "dev"
 
 type serviceStatus struct {
-	Nodes    map[string]string `json:"nodes"`
-	Cloud    string            `json:"cloud"`
-	Singbox  string            `json:"singbox"`
-	Platform string            `json:"platform"`
+	Deployment deploymentStatus  `json:"deployment"`
+	Nodes      map[string]string `json:"nodes"`
+	Cloud      string            `json:"cloud"`
+	Singbox    string            `json:"singbox"`
+	Platform   string            `json:"platform"`
 }
 type menu struct {
-	path         string
-	input        *bufio.Reader
-	output       io.Writer
-	terminal     bool
-	client       *http.Client
-	cfg          Config
-	status       serviceStatus
-	rev          string
-	offline      error
-	cancel, quit bool
+	first, forceWizard bool
+	wizardSource       string
+	path               string
+	input              *bufio.Reader
+	output             io.Writer
+	terminal           bool
+	client             *http.Client
+	cfg                Config
+	status             serviceStatus
+	rev                string
+	offline            error
+	cancel, quit       bool
 }
 
 func localClient() *http.Client {
 	return &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
-func menuCLI(path string) error {
+func menuCLI(path string, force bool) error {
 	tty := term.IsTerminal(int(os.Stdin.Fd()))
-	m := &menu{path: path, input: bufio.NewReader(os.Stdin), output: os.Stdout, terminal: tty, client: localClient()}
+	m := &menu{first: true, forceWizard: force, path: path, input: bufio.NewReader(os.Stdin), output: os.Stdout, terminal: tty, client: localClient()}
 	if tty {
 		fd := int(os.Stdin.Fd())
 		st, e := term.GetState(fd)
@@ -222,6 +225,15 @@ func (m *menu) loop() error {
 		if err := m.refresh(); err != nil {
 			return err
 		}
+		if m.first {
+			m.first = false
+			if m.offline == nil && (m.forceWizard || m.cfg.needsSetup()) {
+				if err := m.wizard(); err != nil {
+					m.say("! %v", err)
+				}
+				continue
+			}
+		}
 		m.say("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  GoHomeEasy  %s   ·   %s", version, platform())
 		if m.offline != nil {
 			m.say("  ! %v", m.offline)
@@ -231,7 +243,7 @@ func (m *menu) loop() error {
 		}
 		m.say("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
 		if len(m.cfg.Nodes) == 0 {
-			m.say("  第一次使用？选 1 建立回家节点，再选 4 连接云端。")
+			m.say("  选 9 进入配置向导，或选 1 快速添加。")
 		}
 		m.say(`  1  快速配置回家节点
   2  节点管理          添加 / 编辑 / 删除
@@ -241,6 +253,7 @@ func (m *menu) loop() error {
   6  诊断与连接测试    节点 / NAT / 本机订阅
   7  服务管理          启停 / 重启 / 开机启动
   8  网页管理与密钥    登录 / 查看 / 轮换
+  9  配置向导          继续上次的设置
   0  退出
   回车接受方括号中的默认值，输入 /q 取消当前操作。`)
 		choice := m.line("请选择", "", false)
@@ -272,8 +285,10 @@ func (m *menu) loop() error {
 			err = m.service()
 		case "8":
 			err = m.keys()
+		case "9":
+			err = m.wizard()
 		default:
-			m.say("请输入 0 到 8。")
+			m.say("请输入 0 到 9。")
 			continue
 		}
 		if err != nil {
@@ -505,6 +520,9 @@ func (m *menu) node(n Node, quick bool) error {
 	if !m.confirm("保存这个节点？") {
 		return nil
 	}
+	if m.wizardSource != "" {
+		return m.call("PUT", "setup", setupRequest{Node: &n, Source: m.wizardSource}, nil)
+	}
 	if err := m.change("PUT", "node", n); err != nil {
 		return err
 	}
@@ -581,7 +599,9 @@ func (m *menu) cloud() error {
 	return nil
 }
 func (m *menu) links() error {
-	mode := m.choose("订阅与通知", 0, "给外面的手机生成云端订阅", "生成本机测试链接", "生成同机 Lucky 通知模板")
+	return m.link(m.choose("订阅与通知", 0, "给外面的手机生成云端订阅", "生成本机测试链接", "生成同机 Lucky 通知模板"))
+}
+func (m *menu) link(mode int) error {
 	if mode == 0 {
 		return nil
 	}
@@ -611,12 +631,12 @@ func (m *menu) links() error {
 	} else {
 		m.say("本机链接只能在后端所在设备测试，外面的手机不能直接使用。")
 	}
-	f := m.choose("客户端格式", 1, "通用订阅 / Shadowrocket", "Clash / Mihomo 代理集合", "明文节点列表")
-	if f == 0 || !m.confirm("链接中含密钥，确认显示？") {
+	f := m.choose("客户端格式", 1, "Clash / Mihomo 代理集合（推荐）", "通用订阅 / Base64", "明文节点列表")
+	if f == 0 || !m.confirm("链接和二维码中含密钥，确认显示？") {
 		return nil
 	}
-	q := url.Values{"api_key": {key}, "format": {[]string{"", "base64", "clash", "raw"}[f]}}
-	m.say("%s?%s", u, q.Encode())
+	q := url.Values{"api_key": {key}, "format": {[]string{"", "clash", "base64", "raw"}[f]}}
+	m.showSubscription(u + "?" + q.Encode())
 	return nil
 }
 func (m *menu) diagnostics() error {

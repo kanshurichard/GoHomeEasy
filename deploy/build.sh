@@ -12,6 +12,7 @@ fi
 mkdir -p "$out"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+GOOS=$(go env GOHOSTOS) GOARCH=$(go env GOHOSTARCH) go build -o "$tmp/archive" deploy/archive.go
 export CGO_ENABLED=0 GOOS=linux GOMIPS=softfloat GOMIPS64=softfloat COPYFILE_DISABLE=1
 for arch do
     case "$arch" in
@@ -23,9 +24,15 @@ for arch do
     echo "Building $name"
     mkdir "$tmp/$name"
     go build -buildvcs=false -trimpath -ldflags="-s -w -X main.version=$release" -o "$tmp/$name/gohomeeasy" .
-    cp deploy/install.sh deploy/openwrt.init deploy/gohomeeasy.service LICENSE README*.md "$tmp/$name/"
+    cp deploy/install.sh deploy/openwrt.init deploy/gohomeeasy.service LICENSE "$tmp/$name/"
+    # The command pins this archive's digest; link to release notes inside
+    # the archive to avoid embedding a circular dependency.
+    for guide in README*.md; do
+        sed "s|(INSTALL.md)|(https://github.com/kanshurichard/GoHomeEasy/releases/tag/$release)|g;s|/download/v2.0.0-beta.1/|/download/$release/|g" "$guide" > "$tmp/$name/$guide"
+    done
     cp "$(go list -m -f '{{.Dir}}' golang.org/x/sys)/LICENSE" "$tmp/$name/LICENSE-x-sys"
     cp "$(go list -m -f '{{.Dir}}' golang.org/x/term)/LICENSE" "$tmp/$name/LICENSE-x-term"
+    cp "$(go list -m -f '{{.Dir}}' github.com/skip2/go-qrcode)/LICENSE" "$tmp/$name/LICENSE-qrcode"
     awsdir=$(go list -m -f '{{.Dir}}' github.com/aws/aws-sdk-go-v2)
     smithy=$(go list -m -f '{{.Dir}}' github.com/aws/smithy-go)
     cp "$awsdir/LICENSE.txt" "$tmp/$name/LICENSE-aws"
@@ -33,7 +40,7 @@ for arch do
     cp "$smithy/LICENSE" "$tmp/$name/LICENSE-smithy"
     cp "$smithy/NOTICE" "$tmp/$name/NOTICE-smithy"
     cp -R docs AGENTS.md GoHomeEasy_*.js "$tmp/$name/"
-    tar -czf "$out/$name.tar.gz" -C "$tmp" "$name"
+    "$tmp/archive" "$tmp/$name" "$out/$name.tar.gz"
     rm -rf "$tmp/$name"
 done
 cp -R deploy/install-router.sh docs README*.md AGENTS.md GoHomeEasy_*.js "$out/"
