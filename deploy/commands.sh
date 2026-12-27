@@ -10,8 +10,8 @@ else
     digest=$(shasum -a 256 "$entry" | awk '{print $1}')
 fi
 case "${2:-cn}" in
-    cn) router='路由器 · OpenWrt / Linux（root）'; mac='Mac · 终端'; ip='路由器 IP'; mirror='国内镜像 · ghproxy.net' ;;
-    en) router='Router · OpenWrt / Linux (root)'; mac='Mac · Terminal'; ip='Router IP'; mirror='China mirror · ghproxy.net' ;;
+    cn) router='路由器 · OpenWrt / Linux（root）'; mac='Mac · 终端'; ip='安装向导 1/2 · 路由器 IP（回车确认，q 退出）'; invalid='请输入有效的 IPv4 地址'; mirror='国内镜像 · ghproxy.net' ;;
+    en) router='Router · OpenWrt / Linux (root)'; mac='Mac · Terminal'; ip='Setup 1/2 - Router IP (Enter to accept, q to quit)'; invalid='Enter a valid IPv4 address'; mirror='China mirror · ghproxy.net' ;;
     *) exit 1 ;;
 esac
 for platform in router mac windows; do
@@ -30,8 +30,19 @@ for platform in router mac windows; do
         printf '\n**%s**\n\n' "$title"
         case $platform in
             router) echo '```sh'; printf '%s\n' "$remote" ;;
-            mac) echo '```sh'; printf '%s %s\n' 'printf "'"$ip"' > "; read -r hostIP && ssh -t "root@$hostIP"' "'$remote'" ;;
-            windows) echo '```powershell'; printf '%s\n' "ssh -t (\"root@\" + (Read-Host \"$ip\")) '$remote'" ;;
+            mac)
+                echo '```sh'
+                # Keep stdin attached to the terminal for the prompt and SSH.
+                cat <<END
+(g=\$(route -n get default 2>/dev/null | awk '/gateway:/{print \$2;exit}'); case "\$g" in 10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ;; *) g= ;; esac; while :; do printf '%s%s > ' '$ip' "\${g:+ [\$g]}"; read -r h || exit; h=\${h:-\$g}; [ "\$h" = q ] && exit 0; printf '%s\\n' "\$h" | awk -F. 'NF==4{for(i=1;i<=4;i++)if(\$i!~/^(0|[1-9][0-9]?[0-9]?)\$/||\$i>255)exit 1;exit !(\$1>0&&\$1<224&&\$1!=127)}{exit 1}' && break; echo '$invalid'; done; ssh -t "root@\$h" '$remote')
+END
+                ;;
+            windows)
+                echo '```powershell'
+                cat <<END
+& { \$g = try { (Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object { [int]\$_.RouteMetric + [int]\$_.InterfaceMetric } | Select-Object -First 1).NextHop } catch { '' }; if (\$g -notmatch '^(10|192\\.168|172\\.(1[6-9]|2[0-9]|3[01]))\\.') { \$g='' }; \$p='$ip'; if (\$g) { \$p+=" [\$g]" }; while (\$true) { \$h=(Read-Host \$p).Trim(); if (\$h -eq 'q') { return }; if (!\$h) { \$h=\$g }; \$a=\$h -as [ipaddress]; if (\$a -and \$a.IPAddressToString -eq \$h -and \$a.AddressFamily -eq 'InterNetwork' -and \$a.GetAddressBytes()[0] -notin 0,127 -and \$a.GetAddressBytes()[0] -lt 224) { break }; Write-Host '$invalid' }; ssh -t "root@\$h" '$remote' }
+END
+                ;;
         esac
         echo '```'
     done

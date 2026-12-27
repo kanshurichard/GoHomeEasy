@@ -66,3 +66,13 @@ jobs:
           sudo sh /tmp/online-install
           sudo systemctl is-active gohomeeasy
           sudo /usr/local/bin/gohomeeasy status
+  windows-setup:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify both PowerShell commands without connecting to a router
+        shell: powershell
+        run: .\deploy\test-windows.ps1

@@ -18,21 +18,31 @@ case $4 in
 esac >> "$GHE_TMP/source"
 cp "$GHE_TMP/install.sh" "$3"
 SH
+cat > "$tmp/route" <<'SH'
+#!/bin/sh
+echo "gateway: ${GHE_GATEWAY-192.168.20.1}"
+SH
 cat > "$tmp/ssh" <<'SH'
 #!/bin/sh
-[ "$1" = -t ] && [ "$2" = root@router.test ] || exit 1
+[ "$1" = -t ] || exit 1
+echo "$2" >> "$GHE_TMP/hosts"
 sh -c "$3"
 SH
-chmod +x "$tmp/ssh" "$tmp/curl"
+chmod +x "$tmp/ssh" "$tmp/curl" "$tmp/route"
 export PATH="$tmp:$PATH"
 sh deploy/commands.sh "$tmp/install.sh" cn > "$tmp/commands"
-grep '^(' "$tmp/commands" > "$tmp/router"
-grep '^printf ' "$tmp/commands" > "$tmp/mac"
-grep '^ssh -t ' "$tmp/commands" | cut -d "'" -f2 > "$tmp/windows-remote"
+grep '^(cd ' "$tmp/commands" > "$tmp/router"
+grep '^(g=' "$tmp/commands" > "$tmp/mac"
+grep '^& ' "$tmp/commands" | sed -e "s/^.*'[(]cd /(cd /" -e "s/)' }$/)/" > "$tmp/windows-remote"
 cmp "$tmp/router" "$tmp/windows-remote"
 sh -e "$tmp/router"
-printf 'router.test\nrouter.test\n' | sh -e "$tmp/mac"
-printf 'github\n--cn\ngithub\n--cn\n' > "$tmp/expected"
+printf '\nnot-an-ip\n192.168.20.8\n' | sh -e "$tmp/mac"
+head -1 "$tmp/mac" > "$tmp/first"
+printf '\n10.0.0.9\n' | GHE_GATEWAY='' sh -e "$tmp/first"
+printf 'q\n' | sh -e "$tmp/first"
+printf 'root@192.168.20.1\nroot@192.168.20.8\nroot@10.0.0.9\n' > "$tmp/expected-hosts"
+cmp "$tmp/hosts" "$tmp/expected-hosts"
+printf 'github\n--cn\ngithub\n--cn\ngithub\n' > "$tmp/expected"
 cmp "$tmp/expected" "$tmp/installed"
 cmp "$tmp/expected" "$tmp/source"
 echo '# untrusted modification' >> "$tmp/install.sh"
