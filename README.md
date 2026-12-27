@@ -4,18 +4,37 @@
 
 The default **Shadowsocks (SS) connection uses TCP over IPv4**. It avoids UDP-specific throttling and works on IPv4-only networks. Once connected, files travel directly between home and your device. The cloud service only distributes subscription updates.
 
-**[中文上手指南 · 没有公网 IP，也能直连回家](README_CN.md)** · [Agent 部署](AGENTS.md) · [Technical reference](docs/REFERENCE_EN.md)
+**[中文上手指南 · 没有公网 IP，也能直连回家](README_CN.md)** · [Install with AI or on your own](#one-line-installation) · [Technical reference](docs/REFERENCE_EN.md)
 
 > **Already have a public IPv4 address and a reachable fixed port?** You can skip GoHomeEasy. Use dynamic DNS (DDNS) to track IP changes and point the port at an authenticated VPN or proxy. With a static public IP, even DDNS is optional. Keep NAS and router management pages private.
 
 ## One-line installation
+
+### Ask an AI assistant to install GoHomeEasy
+
+If your assistant can run commands on your computer, copy the message below. Have the local addresses of your router and NAS ready for when it asks. You can also share the complete installation kit.
+
+```text
+Help me install GoHomeEasy so I can access my home NAS while away.
+Read AGENTS.md in the installation kit or use this deployment guide:
+https://github.com/kanshurichard/GoHomeEasy/blob/feature/router-backend/AGENTS.md
+Confirm the router address and SSH access with me first.
+Check free space and preserve my existing settings. If I have no proxy, use managed SS.
+Show me how to connect and test from my phone. Keep passwords, keys and subscription URLs out of chat.
+```
+
+> **You need root SSH access to your router before installation.** Whether you use an AI assistant or run the script yourself, make sure you can sign in as `root` over SSH from your home network. Access to the router’s web interface alone does not establish SSH access.
+>
+> If you lack access, check the router’s SSH settings or contact its administrator. Enter passwords only in your local terminal or use an existing SSH key. Keep passwords and private keys out of chat and keep SSH off the public internet.
+
+### Install it yourself
 
 Connect to your home network. **Expand the device you are using and copy one command.** Start with GitHub. If your router cannot reach it, try the third-party mirror. Both paths verify the downloads and select the package for your router. Run the same command again to upgrade.
 
 **Paste the command as-is** in macOS Terminal or Windows PowerShell with OpenSSH installed. The software runs on your router.
 
 1. **Confirm the router IP.** Press Enter to accept the suggested home gateway. If you use another router, are connected to a VPN or see no suggestion, type the target device’s LAN IPv4 address. Enter `q` to quit.
-2. **Connect and install.** Verify the SSH fingerprint, then enter the router’s root password when prompted. Password characters stay hidden.
+2. **Connect and install.** Verify the SSH fingerprint, then enter the router’s root password if prompted. Password characters stay hidden.
 
 <!-- install:start -->
 
