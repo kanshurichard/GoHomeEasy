@@ -6,7 +6,8 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 trap 'exit 1' HUP INT TERM
 repo=kanshurichard/GoHomeEasy
-channel=https://raw.githubusercontent.com/$repo/feature/router-backend/deploy/channel.txt
+ref=main
+channel=https://raw.githubusercontent.com/$repo/$ref/deploy/channel.txt
 mirror=https://ghproxy.net/
 download() {
     if command -v curl >/dev/null; then
@@ -18,7 +19,7 @@ download() {
 resolve() {
     if download "$mirror$channel" "$dir/hint"; then
         for cdn in fastly.jsdelivr.net cdn.jsdelivr.net gcore.jsdelivr.net; do
-            if download "https://$cdn/gh/$repo@feature%2Frouter-backend/deploy/channel.txt" "$dir/channel" &&
+            if download "https://$cdn/gh/$repo@$ref/deploy/channel.txt" "$dir/channel" &&
                 [ "$(cat "$dir/channel")" = "$(cat "$dir/hint")" ]; then
                 return 0
             fi

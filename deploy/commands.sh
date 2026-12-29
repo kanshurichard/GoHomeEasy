@@ -3,7 +3,7 @@
 # requires refreshing the checksum printed in the docs.
 set -eu
 entry=${1:-deploy/entry.sh}
-base=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/entry.sh
+base=https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/main/deploy/entry.sh
 mirror_entry=${3:-deploy/entry-cn.sh}
 hash_file() {
     if command -v sha256sum >/dev/null; then

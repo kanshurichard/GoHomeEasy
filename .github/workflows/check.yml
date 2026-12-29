@@ -38,7 +38,7 @@ jobs:
           sh deploy/update-guides.sh --check
           sh deploy/test-commands.sh
       - name: Install on the disposable Ubuntu runner
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/router-backend'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           sudo sh dist/install-linux.sh --no-menu
           sudo systemctl is-active gohomeeasy
@@ -46,7 +46,7 @@ jobs:
           sudo sh dist/install-linux.sh --no-menu
           sudo systemctl is-active gohomeeasy
   live-install:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/router-backend' && startsWith(github.event.head_commit.message, 'Activate ')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Activate ')
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -57,11 +57,13 @@ jobs:
         run: |
           set -eu
           read -r version digest < deploy/channel.txt
-          for attempt in 1 2 3 4; do
-            curl -fsSL --max-time 15 https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/feature/router-backend/deploy/channel.txt -o /tmp/channel && cmp /tmp/channel deploy/channel.txt && break
-            sleep 10
+          for file in channel.txt entry.sh entry-cn.sh; do
+            for attempt in 1 2 3 4; do
+              curl -fsSL --max-time 15 "https://raw.githubusercontent.com/kanshurichard/GoHomeEasy/main/deploy/$file" -o "/tmp/$file" && cmp "/tmp/$file" "deploy/$file" && break
+              sleep 10
+            done
+            cmp "/tmp/$file" "deploy/$file"
           done
-          cmp /tmp/channel deploy/channel.txt
           grep '^(' README.md | head -1 > /tmp/online-install
           sudo sh /tmp/online-install
           sudo systemctl is-active gohomeeasy

@@ -6,7 +6,7 @@ dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 trap 'exit 1' HUP INT TERM
 repo=kanshurichard/GoHomeEasy
-ref=feature/router-backend
+ref=main
 origin=https://raw.githubusercontent.com/$repo/$ref
 mirror=https://ghproxy.net/
 download() {
@@ -22,7 +22,7 @@ for option do
     if [ "$option" = --cn ]; then cn=1; fi
 done
 if [ "$cn" = 1 ]; then
-    if ! download "https://cdn.jsdelivr.net/gh/$repo@feature%2Frouter-backend/deploy/channel.txt" "$dir/channel"; then
+    if ! download "https://cdn.jsdelivr.net/gh/$repo@$ref/deploy/channel.txt" "$dir/channel"; then
         download "$origin/deploy/channel.txt" "$dir/channel"
     fi
 else

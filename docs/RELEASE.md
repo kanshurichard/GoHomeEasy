@@ -28,8 +28,8 @@ sh deploy/release.sh v2.0.0-beta.6 --publish
 ## 让首页命令指向新版本
 
 1. 每次公开发布使用新标签。先核对 GitHub 预发布版中的安装包及 `install.sh`，用 `sh install.sh --verify` 在 Linux 上测试远端下载。不要覆盖历史版本。
-2. 在 `feature/router-backend` 分支，将对应构建的 `dist/版本号/channel.txt` 复制到 `deploy/channel.txt`，检查标签和摘要与远端一致后提交并推送。程序随后从这个文件读取版本号。缓存刷新后，新安装与升级都会使用新包。需要回退时可以恢复上一份有效的 channel.txt。
-3. 用路由器、Mac 或 Windows 的首页命令进行验证。安装入口依赖 `feature/router-backend` 分支，请保留该分支。如果以后切换分支名称或修改入口脚本，运行 `sh deploy/update-guides.sh` 同步首页和 INSTALL.md。常规版本升级无需修改命令。
+2. 在 `main` 分支，将对应构建的 `dist/版本号/channel.txt` 复制到 `deploy/channel.txt`，检查标签和摘要与远端一致后提交并推送。程序随后从这个文件读取版本号。缓存刷新后，新安装与升级都会使用新包。需要回退时可以恢复上一份有效的 channel.txt。
+3. 用路由器、Mac 或 Windows 的首页命令进行验证。新版安装入口从 `main` 读取版本信息。请保留旧安装命令依赖的分支，让已复制的命令仍能使用。如果以后切换分支名称或修改入口脚本，运行 `sh deploy/update-guides.sh` 同步首页和 INSTALL.md。常规版本升级无需修改命令。
 
 命令分别固定校验 `deploy/entry.sh` 和 `deploy/entry-cn.sh`。官方入口通过 GitHub 获取版本和校验值。国内镜像入口要求镜像版本与独立的 jsDelivr 节点一致，缓存不一致时换节点核对，仍失败时以 GitHub 官方信息为准。随后校验该版本的安装脚本和对应架构的安装包。不要关闭 TLS 校验。
 

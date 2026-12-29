@@ -42,4 +42,4 @@ gh release create "$tag" --repo "$repo" --verify-tag --prerelease \
     --title "GoHomeEasy $tag" --notes-file "$out/INSTALL.txt" \
     "$out"/install*.sh "$out"/gohomeeasy-linux-*.tar.gz "$out"/SHA256SUMS \
     "$out"/README*.md "$out"/GoHomeEasy_*.js "$out"/INSTALL.md "$out"/docs/GoHomeEasy-AWS.json
-echo "预发布完成。验证远端 install.sh 后，将 $out/channel.txt 同步到 feature/router-backend 分支的 deploy/channel.txt 即可切换版本。"
+echo "预发布完成。验证远端 install.sh 后，将 $out/channel.txt 同步到 main 分支的 deploy/channel.txt 即可切换版本。"
