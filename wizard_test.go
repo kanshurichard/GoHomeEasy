@@ -9,12 +9,12 @@ import (
 func TestFirstRunAndResume(t *testing.T) {
 	m, _, out := menuFixture(t)
 	m.first = true
-	play(t, m, "1\n2\n\n\n\n\nn\n0\n")
+	play(t, m, "1\n1\n2\n\n\n\nn\n0\n")
 	if !strings.Contains(out.String(), "回家配置向导") || len(m.cfg.Nodes) != 0 || m.cfg.Box.Source != "github" {
 		t.Fatal("cancel must not change configuration")
 	}
 	m.first = true
-	play(t, m, "2\n\n2\n1\n家里\n3\nhome.example.org\n443\n\nexample-password\ny\n/q\n0\n")
+	play(t, m, "1\n2\n\n2\n1\n家里\n3\nhome.example.org\n443\n\nexample-password\ny\n/q\n0\n")
 	if len(m.cfg.Nodes) != 1 || !m.cfg.needsSetup() || strings.Contains(out.String(), "example-password") {
 		t.Fatal("paused setup did not save exactly one node")
 	}

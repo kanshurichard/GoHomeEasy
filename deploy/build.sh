@@ -1,7 +1,7 @@
 #!/bin/sh
 # From the repository root: sh deploy/build.sh [output] [platform ...]
 set -eu
-release=${GHE_VERSION:-v2.0.0-beta.5}
+release=${GHE_VERSION:-v2.0.0-beta.6}
 case "$release" in v[0-9]*) : ;; *) exit 1 ;; esac
 case "$release" in *[!A-Za-z0-9.-]*) exit 1 ;; esac
 out=${1:-dist}

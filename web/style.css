@@ -76,3 +76,22 @@ dd{margin:0;text-align:right;overflow-wrap:anywhere;font-weight:550}
 @media(max-width:480px){#steps li{font-size:13px}#wizard{margin-top:20px}#wizard .buttons button{flex:auto}}
 #qrDialog{width:min(450px,94%)}
 #qrCanvas{display:block;margin:auto;width:min(100%,340px);image-rendering:pixelated}
+
+/* Field help follows the control it describes. */
+label .help,#wizard label .help,#probeHelp{display:block;margin-top:5px;font-size:13px;font-weight:400;letter-spacing:0;color:#566c69;line-height:1.55;overflow-wrap:anywhere}
+#steps{grid-template-columns:repeat(5,minmax(0,1fr))}
+#editor{width:min(734px,95%)}
+#editor label,#wizard label{min-width:0}
+#editor :is(input,select),#wizard :is(input,select),#networkForm select{min-width:0;max-width:100%}
+#editor select,#wizard select,#networkForm select{padding-inline:10px}
+#editor input[readonly]{background:#f4f7f7}
+#advanced{margin-top:18px;padding:10px 0;border-block:1px solid var(--line)}
+#advanced summary{color:var(--accent);cursor:pointer;font-weight:550;font-size:14px}
+#managedHint:not(:empty){margin-top:6px}
+.networkBar{font-size:14px;color:#395853;gap:6px}
+.networkBar button{color:var(--accent);background:none;border:0;padding:4px 0}
+#affected{overflow-wrap:anywhere;margin-bottom:14px}
+#affected p{margin:5px 0}
+#affected ul{padding-left:22px;margin:6px 0;font-size:14px}
+#editor .note,.networkHelp{line-height:1.65}
+@media(max-width:480px){#steps li{font-size:12px}#steps{gap:4px}#editor :is(input,select),#wizard :is(input,select),#networkForm select{font-size:14px}#editor .grid{gap:0}}

@@ -262,7 +262,7 @@ func (m *menu) loop() error {
 		}
 		m.say(`  1  快速配置回家节点
   2  节点管理          添加 / 编辑 / 删除
-  3  sing-box          下载源 / 自动更新
+  3  设备设置          安装位置 / 转发 / sing-box
   4  云端上报          连接 / 同步 / 断开
   5  订阅链接与 Lucky  生成链接和通知模板
   6  诊断与连接测试    节点 / NAT / 本机订阅
@@ -289,7 +289,7 @@ func (m *menu) loop() error {
 		case "2":
 			err = m.nodes()
 		case "3":
-			err = m.box()
+			err = m.deviceSettings()
 		case "4":
 			err = m.cloud()
 		case "5":
@@ -389,7 +389,7 @@ func (m *menu) node(n Node, quick bool) error {
 		m.say("将使用托管 sing-box 和 Shadowsocks，自动生成随机密码。")
 	} else {
 		if !editing {
-			n.ID = m.line("节点 ID（英文、数字、横线或下划线）", n.ID, false)
+			n.ID = m.line("节点 ID（回车沿用自动编号，保存后不能改）", n.ID, false)
 			if m.cfg.index(n.ID) >= 0 {
 				return errors.New("ID 已存在，请从编辑入口修改")
 			}
@@ -398,9 +398,9 @@ func (m *menu) node(n Node, quick bool) error {
 		if !n.Managed {
 			which = 2
 		}
-		n.Managed = m.choose("家里的代理由谁运行？", which, "GoHomeEasy 自动安装并托管 sing-box", "我已有服务，使用现有密码或 UUID") == 1
+		n.Managed = m.choose("家里有正在运行的代理吗？", which, "没有，交给 sing-box 自动运行", "已有代理，沿用原来的端口和密码或 UUID") == 1
 		types := []string{"ss", "trojan", "vless", "vmess", "hysteria2"}
-		i := m.choose("节点协议", choiceIndex(n.Type, types), "Shadowsocks", "Trojan", "VLESS", "VMess", "Hysteria2")
+		i := m.choose("代理协议（已有服务请与原配置一致）", choiceIndex(n.Type, types), "Shadowsocks（SS，推荐，无需域名）", "Trojan（需要证书）", "VLESS（托管时需要证书）", "VMess", "Hysteria2（UDP，需要证书）")
 		if i == 0 {
 			return nil
 		}
@@ -411,18 +411,18 @@ func (m *menu) node(n Node, quick bool) error {
 		}
 		n.Type = types[i-1]
 	}
-	n.Name = m.line("显示名称", n.Name, false)
+	n.Name = m.line("手机上显示的名称", n.Name, false)
 	modes := []string{"tcp", "lucky", "static"}
-	labels := []string{"没有公网 IP，尝试内置穿透（TCP）", "已有 Lucky，由它通知最新地址", "已有公网 IP、域名或端口映射"}
+	labels := []string{"自动获取外网地址（内置 TCP 穿透，推荐）", "已配置 Lucky，由 Lucky 发送地址", "手动填写可从外网访问的 IP 或域名和端口"}
 	if n.Type == "hysteria2" {
 		modes[0] = "udp"
-		labels[0] = "没有公网 IP，尝试内置穿透（UDP）"
+		labels[0] = "自动获取外网地址（Hysteria2 使用 UDP）"
 	}
 	if n.Type == "ss" && !quick {
 		modes = append(modes, "udp")
-		labels = append(labels, "内置穿透（仅 UDP）")
+		labels = append(labels, "内置 UDP 穿透（仅用于 UDP 流量）")
 	}
-	i := m.choose("家里的网络情况", choiceIndex(n.Mode, modes), labels...)
+	i := m.choose("如何获取家里的外网地址？", choiceIndex(n.Mode, modes), labels...)
 	if i == 0 {
 		return nil
 	}
@@ -457,24 +457,11 @@ func (m *menu) node(n Node, quick bool) error {
 		if n.STUN == "" {
 			n.STUN = "stun.nextcloud.com:3478"
 		}
-		options := []string{"", "upnp", "manual"}
-		locations := []string{"主路由器 · 使用已有或手动设置的规则", "NAS / 内网 Linux · 用 UPnP 自动转发", "NAS / 内网 Linux · 自己在路由器上转发"}
-		if m.status.Firewall.Available || n.Forward == "openwrt" {
-			options = append([]string{"openwrt"}, options...)
-			locations = append([]string{"OpenWrt 主路由器 · 自动配置防火墙（wan 区域）"}, locations...)
-			if !editing {
-				n.Forward = "openwrt"
-			}
-		}
-		how := m.choose("GoHomeEasy 装在哪里？", choiceIndex(n.Forward, options), locations...)
-		if how == 0 {
-			return nil
-		}
-		n.Forward = options[how-1]
+		n.Forward = m.cfg.forwardFor(n.ID)
 		if !quick {
-			n.STUN = m.line("STUN 服务器（地址:端口）", n.STUN, false)
+			n.STUN = m.line("探测外网地址的 STUN 服务器（通常回车即可）", n.STUN, false)
 		}
-		n.Bind = m.port("打洞端口（空闲，与代理端口不同）", n.Bind)
+		n.Bind = m.port("打洞端口（选空闲端口，不能和代理共用）", n.Bind)
 	} else {
 		n.Bind = 0
 		n.Forward = ""
@@ -491,7 +478,10 @@ func (m *menu) node(n Node, quick bool) error {
 			}
 		}
 		if !quick || !probe {
-			n.Target = m.port("家里代理实际监听的端口", n.Target)
+			if !n.Managed {
+				m.say("例如 SS 已用 8000，这里就填 8000。打洞端口可另选 10000。")
+			}
+			n.Target = m.port("代理在本机监听的端口", n.Target)
 		}
 	}
 	if !quick {
@@ -499,7 +489,7 @@ func (m *menu) node(n Node, quick bool) error {
 			if n.Method == "" {
 				n.Method = "chacha20-ietf-poly1305"
 			}
-			n.Method = m.line("SS 加密方式", n.Method, false)
+			n.Method = m.line("SS 加密方式（已有服务请照原配置填写）", n.Method, false)
 		}
 		label := "密码"
 		ptr := &n.Password
@@ -566,7 +556,7 @@ func (m *menu) node(n Node, quick bool) error {
 		return nil
 	}
 	if m.wizardSource != "" {
-		if err := m.call("PUT", "setup", setupRequest{Node: &n, Source: m.wizardSource}, nil); err != nil {
+		if err := m.call("PUT", "setup", setupRequest{Node: &n, Source: m.wizardSource, Network: m.cfg.Network}, nil); err != nil {
 			return err
 		}
 	} else if err := m.change("PUT", "node", n); err != nil {
@@ -586,6 +576,55 @@ func (m *menu) node(n Node, quick bool) error {
 	return nil
 }
 
+func (m *menu) chooseNetwork() string {
+	current := m.cfg.Network
+	device := 1
+	if current == "manual" || current == "upnp" {
+		device = 2
+	}
+	if current == "" && !m.status.Firewall.Available {
+		device = 0
+	}
+	switch m.choose("GoHomeEasy 装在哪里？只需设置一次", device, "主路由器（负责家里上网）", "NAS 或其他内网 Linux 设备") {
+	case 1:
+		if !m.status.Firewall.Available {
+			m.say("未检测到 OpenWrt 防火墙服务。请在主路由器手动转发到本机代理端口。")
+			return "router"
+		}
+		i := m.choose("主路由器怎样转发端口？", choiceIndex(current, []string{"openwrt", "router"}), "OpenWrt 自动管理（标准 wan 区域，推荐）", "手动管理（已有转发规则或使用自定义区域）")
+		return []string{"", "openwrt", "router"}[i]
+	case 2:
+		m.say("请在路由器上给这台设备固定一个局域网地址。")
+		i := m.choose("主路由器怎样把连接交给这台设备？", choiceIndex(current, []string{"upnp", "manual"}), "通过 UPnP 自动申请（路由器已允许时选）", "手动设置端口转发（不支持或不想用 UPnP 时选）")
+		return []string{"", "upnp", "manual"}[i]
+	}
+	return ""
+}
+func (m *menu) deviceSettings() error {
+	names := map[string]string{"": "尚未统一设置，旧节点保留原规则，新节点默认手动转发", "openwrt": "主路由器 · OpenWrt 自动管理", "router": "主路由器 · 手动转发", "upnp": "NAS 或内网设备 · UPnP 自动转发", "manual": "NAS 或内网设备 · 手动转发"}
+	m.say("当前设备设置 · %s", names[m.cfg.Network])
+	switch m.choose("设备设置", 0, "安装位置和端口转发（所有内置穿透节点共用）", "sing-box 安装来源与版本更新") {
+	case 1:
+		value := m.chooseNetwork()
+		if value == "" || m.cancel {
+			return nil
+		}
+		m.say("将使用 %s。Lucky 和固定地址节点保持不变。", names[value])
+		for _, n := range m.cfg.Nodes {
+			if n.usesTraversal() && n.Forward != networkForward(value) {
+				n.Forward = networkForward(value)
+				m.say("  %s · %s", n.Name, n.forwardHint(m.status.LANIP))
+			}
+		}
+		m.say("修改可能短暂断开连接。自动管理的旧规则会尝试清理，手动规则请自行核对。")
+		if m.confirm("确认应用到本机所有内置穿透节点？") {
+			return m.change("PUT", "network", networkRequest{Network: value})
+		}
+	case 2:
+		return m.box()
+	}
+	return nil
+}
 func (m *menu) box() error {
 	m.say("当前 %s · %s · %s", platform(), m.status.Singbox, m.cfg.Box.Source)
 	if m.cfg.Box.Source == "system" {
@@ -596,7 +635,15 @@ func (m *menu) box() error {
 		m.say("启动时及每天自动检查更新。")
 	}
 	b := m.cfg.Box
-	switch m.choose("sing-box 设置", 0, "使用 GitHub 官方", "使用国内加速镜像 ghproxy.net（第三方）", "切换自动 / 手动更新", "立即检查更新并重载", "复用系统已安装的 sing-box（节省空间）") {
+	options := []string{"从 GitHub 官方下载（推荐）", "从国内镜像 ghproxy.net 下载（GitHub 慢时选）"}
+	if b.Source != "system" {
+		update := "改成手动更新（只在你选择检查时更新）"
+		if b.Manual {
+			update = "改成自动更新（启动时和每天检查）"
+		}
+		options = append(options, update, "立即检查并重启代理", "使用系统已安装的 sing-box（节省空间）")
+	}
+	switch m.choose("sing-box 设置", 0, options...) {
 	case 5:
 		b.Source = "system"
 	case 1:

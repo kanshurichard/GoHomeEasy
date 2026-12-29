@@ -27,7 +27,7 @@ The installer enables and starts procd or systemd and preserves existing configu
 
 ## Managed sing-box
 
-Select the GitHub release source or the optional third-party ghproxy.net mirror in the sing-box tab before enabling a managed node. No automatic switching between sources. The service detects its **deployment machine** using the Linux kernel architecture and the running Go ABI, including MIPS endianness and soft float. Check the result with `gohomeeasy platform`; the browser architecture is irrelevant.
+Select the GitHub release source or the optional third-party ghproxy.net mirror under **Device Settings → sing-box** (CLI **3 → 2**) before enabling a managed node. No automatic switching between sources. The service detects its **deployment machine** using the Linux kernel architecture and the running Go ABI, including MIPS endianness and soft float. Check the result with `gohomeeasy platform`; the browser architecture is irrelevant.
 
 Choose the built-in server in the node form. SS with a blank password generates a random secret. UUIDs can also be generated. Example node.json:
 
@@ -67,7 +67,7 @@ For SS on 8000, set `bind=10000` and `target=8000`. Configure the WAN redirect t
 
 ### NAS and other LAN hosts
 
-Leave `forward` unset for existing manual redirects on the main router. On a NAS, set it per TCP or UDP STUN node. For example, a new managed SS node with manual forwarding can be created with an unused ID.
+Device Settings or CLI **3 → 1** applies a forwarding choice to all built-in TCP and UDP nodes after confirmation. Lucky and static nodes stay unchanged. Omit `forward` in `put` to inherit device settings on creation or keep existing rules when editing. New nodes without a device setting default to manual router forwarding. Scripts may specify `router`, `openwrt`, `manual` or `upnp` explicitly. For example, a new managed SS node with manual forwarding can be created with an unused ID.
 
 ```sh
 gohomeeasy put <<'JSON'

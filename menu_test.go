@@ -62,7 +62,7 @@ func TestMenuOperations(t *testing.T) {
 	if m.cfg.Nodes[0].Port != 444 || m.cfg.Nodes[0].Password != "private-credential" {
 		t.Fatal("edit failed")
 	}
-	play(t, m, "3\n2\n\n3\n3\n\n4\n1\nhttps://home.example.org/\n0123456789abcdef\ny\n\n4\n3\ny\n\n0\n")
+	play(t, m, "3\n2\n2\n\n3\n2\n3\n\n4\n1\nhttps://home.example.org/\n0123456789abcdef\ny\n\n4\n3\ny\n\n0\n")
 	if !m.cfg.Box.Manual || m.cfg.Box.Source != "cn" || m.cfg.Cloud.URL != "" || strings.Contains(b.String(), "0123456789abcdef") {
 		t.Fatal("settings failed")
 	}
@@ -102,7 +102,7 @@ type fakeAdmin func(*http.Request) (*http.Response, error)
 func (f fakeAdmin) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 func TestQuickWizard(t *testing.T) {
 	m, _, out := menuFixture(t)
-	m.input = bufio.NewReader(strings.NewReader("\n\n\n\ny\n"))
+	m.input = bufio.NewReader(strings.NewReader("\n\n\ny\n"))
 	m.cfg = defaults()
 	var n Node
 	m.client.Transport = fakeAdmin(func(r *http.Request) (*http.Response, error) {

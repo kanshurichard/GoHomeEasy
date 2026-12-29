@@ -22,22 +22,47 @@
 <button class="primary">登录</button>
 </form>
 <p class="note" id="fwNote" role="status" hidden></p>
+<template id="deviceFields">
+<div class="grid">
+<label>GoHomeEasy 装在哪里？
+<select name="device" required>
+<option value="">请选择安装设备</option>
+<option value="router">家里的主路由器</option>
+<option value="nas">NAS 或其他内网 Linux 设备</option>
+</select></label>
+<label>谁来设置端口转发？
+<select name="network" required></select></label>
+</div>
+<div class="networkHelp note" aria-live="polite"></div>
+</template>
 <div id="wizard" hidden>
 <div class="bar"><small>首次配置向导</small><button id="pauseSetup">稍后再说，进入管理</button></div>
-<ol id="steps"><li>家庭节点</li><li>检查状态</li><li>云端订阅</li><li>手机验证</li></ol>
+<ol id="steps"><li>设备设置</li><li>家庭节点</li><li>检查状态</li><li>云端订阅</li><li>手机验证</li></ol>
 <div class="panel">
+<form id="deviceStep">
+<h1>先确认安装设备</h1>
+<p>保存第一个节点时会记住这项选择。之后所有内置穿透节点都沿用它，Lucky 和固定地址不受影响。</p>
+<div class="deviceFields"></div>
+<button class="primary">下一步 · 家庭节点</button>
+</form>
 <form id="firstNode" autocomplete="off">
 <h1>从外面连回家</h1>
 <p>推荐使用 Shadowsocks（SS），不用购买域名或申请证书。已有其他协议时，进入管理后选择「添加节点」。</p>
-<label>家里的网络<select id="wMode"><option value="tcp">没有公网 IP · 内置 TCP 穿透</option><option value="lucky">已有 Lucky · 沿用现有穿透</option><option value="static">已有固定入口 · 填写地址</option></select></label>
-<div class="grid" id="wLan"><label>GoHomeEasy 装在哪里？<select id="wForward"><option value="">主路由器 · 手动或已有转发规则</option><option value="openwrt" hidden disabled>OpenWrt 主路由器 · 自动管理防火墙</option><option value="upnp">NAS / 内网 Linux · UPnP 自动转发</option><option value="manual">NAS / 内网 Linux · 手动端口转发</option></select></label><label>打洞端口（空闲）<input type="number" min="1024" max="65535" value="18001" id="wBind" required></label></div>
+<label>如何获取家里的外网地址？
+<select id="wMode">
+<option value="tcp" selected>自动获取 · 内置 TCP 穿透（推荐）</option>
+<option value="lucky">由已配置的 Lucky 通知</option>
+<option value="static">手动填写固定地址或动态域名</option>
+</select></label>
 <div class="grid" hidden id="wStatic"><label>外网 IP 或域名<input id="wHost"></label><label>外网端口<input type="number" min="1" max="65535" id="wPort"></label></div>
-<label>谁来运行 SS？<select id="wManaged"><option value="yes">自动安装 sing-box 并生成密码（推荐）</option><option value="no">我已经有 SS 服务</option></select></label>
-<label id="sourceLabel">核心来源<select id="wSource"><option value="github">GitHub 官方</option><option value="cn">国内加速镜像 · ghproxy.net（第三方）</option><option value="system">复用系统已安装的 sing-box · 节省空间</option></select></label>
+<label>家里已有 SS 服务吗？<select id="wManaged"><option value="yes">没有，让 sing-box 自动运行 SS（推荐）</option><option value="no">我已经有 SS 服务</option></select></label>
+<label id="sourceLabel">sing-box 安装来源<select id="wSource"><option value="github">GitHub 官方</option><option value="cn">国内加速镜像 · ghproxy.net（第三方）</option><option value="system">复用系统已安装的 sing-box · 节省空间</option></select></label>
 <div id="wExisting" hidden><label>加密方式<input id="wMethod" value="chacha20-ietf-poly1305"></label><label>已有 SS 密码<input id="wPassword" type="password" autocomplete="off"></label></div>
-<div class="grid"><label>在手机上显示的名字<input id="wName" value="家里" required></label><label id="targetLabel">本机 SS 端口<input type="number" min="1" max="65535" value="28001" id="wTarget"></label></div>
+<label>手机上显示的名称<input id="wName" value="家里" required></label>
+<div class="grid"><label id="wLan">打洞端口<input type="number" min="1024" max="65535" value="18001" id="wBind" required></label>
+<label id="targetLabel">本机 SS 端口<input type="number" min="1" max="65535" value="28001" id="wTarget"></label></div>
 <p class="note" id="wNotice"></p>
-<button class="primary">保存节点并检查</button>
+<div class="bar buttons"><button class="primary">保存节点并检查</button><button type="button" id="backDevice">上一步 · 设备设置</button></div>
 </form>
 <div hidden id="checkNode">
 <h1>家里准备好了吗？</h1>
@@ -53,7 +78,7 @@
 <p>云端保存可用节点地址和代理凭据。照片、电影和文件通过直连传输。选一家即可，两种平台都提供网址。</p>
 <div id="wJob" class="note" role="status" hidden></div>
 <form id="wCloudForm" autocomplete="off">
-<label>按家里和手机常用的网络选择<select id="provider">
+<label>手机从哪里获取最新的回家地址？<select id="provider">
 <option value="aws">中国大陆 · 推荐 AWS 新加坡</option>
 <option value="cf">大陆以外 · 推荐 Cloudflare</option>
 <option value="template">AWS 控制台模板 · 不提供 AWS 密钥</option>
@@ -65,7 +90,7 @@
 <ol><li><a target="_blank" rel="noopener" href="https://aws.amazon.com/">注册 AWS 国际账号 ↗</a>，验证邮箱，填付款资料并完成电话验证。激活后开启多因素验证和预算提醒。</li>
 <li>已有授权的 <a target="_blank" rel="noopener" href="https://docs.aws.amazon.com/singlesignon/latest/userguide/howtogetcredentials.html">AWS 访问门户 ↗</a>，选账号 → 角色旁的 Access keys，复制临时凭据三项。</li>
 <li>已有专用部署用户，打开 <a target="_blank" rel="noopener" href="https://console.aws.amazon.com/iam/">IAM ↗</a> → Users → 用户名 → Security credentials → Create access key，复制前两项。请勿使用根账号密钥。</li></ol></details>
-<label>区域 · 新加坡<input id="wRegion" value="ap-southeast-1" required></label>
+<label>AWS 区域<input id="wRegion" value="ap-southeast-1" required></label>
 <label>Access Key ID<input id="wAccess" type="password" required></label>
 <label>Secret Access Key<input id="wSecret" type="password" required></label>
 <label>Session Token · 临时凭据必填<input id="wSession" type="password"></label>
@@ -105,7 +130,7 @@
 <div id="wSubscription">
 <p>等显示已同步至少一个节点，复制链接到自己的客户端。链接含密钥，请勿分享。</p>
 <label id="needRead">读取密钥 · READ_KEY<input type="password" autocomplete="off" id="wReadOnce"></label>
-<label>客户端格式<select id="wFormat"><option value="clash">Clash / Mihomo 代理集合（推荐）</option><option value="base64">通用订阅 · Base64</option><option value="raw">明文节点列表</option></select></label>
+<label>手机应用支持的订阅格式<select id="wFormat"><option value="clash">Clash / Mihomo 代理集合（推荐）</option><option value="base64">通用订阅 · Base64</option><option value="raw">明文节点列表</option></select></label>
 <button id="wCopy" class="primary">复制链接并显示二维码</button>
 <ol><li>在客户端添加代理集合或订阅。Clash 提供节点列表，沿用客户端已有的分流规则。</li><li>关掉 Wi-Fi，刷新订阅并选中回家节点。让家中网段走这个节点。</li><li>打开 NAS 在家时使用的内网地址，例如 192.168.50.20。</li></ol></div>
 <div class="bar buttons"><button id="wFinish" class="primary">完成，进入管理</button><button id="wBack">返回检查</button></div>
@@ -113,31 +138,39 @@
 </div>
 </div>
 <div hidden id="dashboard">
-<nav><button data-page="nodes" class="active">节点</button><button data-page="box">sing-box</button><button data-page="nat">NAT 检测</button><button data-page="cloud">云端上报</button><button data-page="access">订阅与 Lucky</button></nav>
+<nav><button data-page="nodes" class="active">节点</button><button data-page="box">设备设置</button><button data-page="nat">NAT 检测</button><button data-page="cloud">云端上报</button><button data-page="access">订阅与 Lucky</button></nav>
 <section id="nodes">
 <div class="bar"><h1>家庭节点 <span id="count"></span></h1><div class="bar"><button id="openSetup">配置向导</button><button class="primary" id="add">＋ 添加节点</button></div></div>
 <p id="summary"></p>
+<div class="bar networkBar"><div id="networkSummary"></div><button id="toSettings">更改设备设置</button></div>
 <div class="panel" id="rows"></div>
 <p>“已映射”仅表示 STUN 返回了地址。请用手机移动网络测试代理能否连接。</p>
 </section>
 <section id="box" hidden>
-<h1>托管 sing-box</h1>
+<h1>设备设置</h1>
+<form class="panel" id="networkForm">
+<h2>安装位置与端口转发</h2>
+<p>设置一次，所有内置 TCP 和 UDP 穿透节点共用。Lucky 和固定地址节点不受影响。</p>
+<div class="deviceFields"></div>
+<div id="affected" aria-live="polite"></div>
+<button class="primary" id="saveNetwork">保存设备设置</button>
+</form>
 <form id="boxForm" class="panel">
-<h2 id="boxStatus">未启用</h2><small id="platform"></small>
-<p>先选择下载源并保存。添加节点时选择「内置 sing-box」即可自动安装并运行，删除最后一个托管节点后停止。更新期间连接可能短暂中断。</p>
-<label>核心来源<select id="boxSource"><option value="github">GitHub 官方 · SagerNet/sing-box</option><option value="cn">国内加速镜像 · ghproxy.net（第三方）</option><option value="system">复用系统已安装的 sing-box · 节省空间</option></select></label>
-<p id="mirrorHint">选择系统版时，直接运行 /usr/bin/sing-box 或 /usr/local/bin/sing-box，由系统负责更新。选择下载时，边下载边解压。两种线路均使用 GitHub 官方摘要校验。无法获取最新清单时使用程序内置的已核验版本，不会降级。</p>
-<label>更新方式<select id="boxManual"><option value="false">启动时及每 24 小时自动检查</option><option value="true">首次安装后手动更新</option></select></label>
-<div class="bar buttons"><button class="primary">保存设置</button><button type="button" id="boxUpdate">检查更新并重载</button></div>
+<h2>sing-box 代理服务</h2><p id="boxStatus">未启用</p><small id="platform"></small>
+<p>选择「交给 sing-box 自动运行」后，多个节点会共用一个程序。删除最后一个这类节点后，程序会停止。已有代理服务可跳过这里。</p>
+<label>sing-box 安装来源<select id="boxSource"><option value="github">GitHub 官方 · SagerNet/sing-box</option><option value="cn">国内加速镜像 · ghproxy.net（第三方）</option><option value="system">复用系统已安装的 sing-box · 节省空间</option></select></label>
+<label id="updateLabel">sing-box 版本更新<select id="boxManual"><option value="false">自动检查并更新（推荐）</option><option value="true">由我手动检查更新</option></select></label>
+<div class="bar buttons"><button class="primary">保存 sing-box 设置</button><button type="button" id="boxUpdate">立即检查并重启代理</button></div>
 </form>
 </section>
 <section id="nat" hidden>
 <h1>NAT 类型检测</h1>
 <p>检测当前 IPv4 出口的 UDP 映射与过滤行为。结果不代表 TCP 或其他 WAN 的连通性。</p>
 <form id="natForm" class="panel">
-<label for="probeServer">STUN 服务器 · 需支持行为检测</label>
-<div class="bar"><input id="probeServer" value="stun.voipgate.com:3478" list="servers" required maxlength="260"><datalist id="servers"><option value="stun.miwifi.com:3478"></option><option value="stun.voipgate.com:3478"></option></datalist>
+<label for="probeServer">用于检测 NAT 的 STUN 服务器</label>
+<div class="bar"><input id="probeServer" aria-describedby="probeHelp" value="stun.voipgate.com:3478" list="servers" required maxlength="260"><datalist id="servers"><option value="stun.miwifi.com:3478"></option><option value="stun.voipgate.com:3478"></option></datalist>
 <button id="testNAT" class="primary">开始检测</button></div>
+<small class="help" id="probeHelp">先用默认服务器。若提示不支持行为检测或超时，换一个再试。</small>
 <div id="verdict" hidden role="status"><h2 id="natTitle"></h2><p id="advice"></p></div>
 <dl id="facts" hidden></dl>
 <p id="firewall"></p>
@@ -161,12 +194,12 @@
 <div class="panel">
 <h2>生成客户端订阅</h2>
 <p>请保管好订阅链接，持有者能读取全部节点凭据。本机地址只适合本机测试，外网请使用云端地址或 HTTPS 反向代理。</p>
-<label>订阅来源<select id="source"><option value="cloud">云端</option><option value="local">本机后端</option></select></label>
+<label>在哪里使用订阅？<select id="source"><option value="cloud">外面的手机或电脑 · 云端订阅</option><option value="local">仅在安装设备上测试</option></select></label>
 <label>订阅地址<input id="base" type="url"></label>
 <label id="keyLabel">云端读取密钥 · READ_KEY<input id="key" type="password" autocomplete="off"></label>
 <div class="bar buttons"><button class="primary" data-format="clash">复制 Clash 链接并扫码</button><button data-format="base64">复制 Base64 订阅</button><button data-format="raw">复制明文订阅链接</button></div>
 </div>
-<div class="panel">
+<div class="panel" hidden id="luckySettings">
 <h2>接收本机 Lucky 通知</h2>
 <p>先添加 Lucky 节点，再在同一台设备的 Lucky 规则中设置 POST 到 <code class="notifyURL">http://127.0.0.1:8787/</code>。复制下列请求头和所选节点的请求体。</p>
 <label>Lucky 节点<select id="lucky"></select></label>
@@ -179,24 +212,37 @@
 <form id="nodeForm" autocomplete="off">
 <div class="bar"><h2 id="formTitle">添加节点</h2><button type="button" id="cancel">取消</button></div>
 <div class="grid">
-<label>显示名称<input name="name" required placeholder="家里 · 主线"></label>
-<label>节点 ID<input name="id" pattern="[a-zA-Z0-9_\-]{1,40}" required></label>
-<label class="wide">代理服务<select name="managed"><option value="false">使用已有代理</option><option value="true">内置 sing-box · 自动安装和运行</option></select></label>
-<label>协议<select name="type"><option value="ss">Shadowsocks</option><option value="trojan">Trojan</option><option value="vless">VLESS</option><option value="vmess">VMess</option><option value="hysteria2">Hysteria2</option></select></label>
-<label>更新方式<select name="mode"><option value="lucky">Lucky 通知</option><option value="tcp">内置 STUN · TCP</option><option value="udp">内置 STUN · UDP</option><option value="static">固定地址 / DDNS</option></select></label>
-<label>加密方式<input name="method" value="chacha20-ietf-poly1305" list="ciphers" required><datalist id="ciphers"><option>chacha20-ietf-poly1305</option><option>aes-256-gcm</option><option>aes-128-gcm</option></datalist></label>
-<label>代理密码<input name="password" type="password" autocomplete="new-password" required></label>
-<label class="wide">UUID<input name="uuid" required></label>
-<label>传输安全<select name="tls"><option value="true">TCP + TLS</option><option value="false">TCP 明文</option></select></label>
-<label>TLS 服务器名 · SNI<input name="sni" placeholder="home.example.com"></label>
-<label>服务器 IP 或域名<input name="ip" required></label>
-<label>端口<input name="port" type="number" min="1" max="65535" required></label>
-<label class="wide">STUN 服务器（需支持所选传输方式）<input name="stun" value="stun.nextcloud.com:3478" placeholder="stun.example.org:3478" required></label>
-<label class="wide">GoHomeEasy 装在哪里？<select name="forward"><option value="">主路由器 · 手动或已有转发规则</option><option value="openwrt" hidden disabled>OpenWrt 主路由器 · 自动管理防火墙</option><option value="upnp">NAS / 内网 Linux · UPnP 自动转发</option><option value="manual">NAS / 内网 Linux · 手动端口转发</option></select></label>
-<label>打洞端口（空闲）<input name="bind" type="number" min="1024" max="65535" required></label>
-<label>本机代理端口<input name="target" type="number" min="1" max="65535" required placeholder="8000"></label>
+<label>手机上显示的名称<input name="name" required placeholder="家里 · 主线"></label>
+<label>如何获取家里的外网地址？
+<select name="mode">
+<option value="tcp" selected>自动获取 · 内置 TCP 穿透（推荐）</option>
+<option value="udp">自动获取 · 内置 UDP 穿透</option>
+<option value="lucky">由已配置的 Lucky 通知</option>
+<option value="static">手动填写固定地址或动态域名</option>
+</select></label>
+<label>谁来运行代理？
+<select name="managed">
+<option value="true">交给 sing-box 自动运行</option>
+<option value="false">使用我已有的代理服务</option>
+</select></label>
+<label>代理协议<select name="type"><option value="ss">Shadowsocks（SS，推荐）</option><option value="trojan">Trojan</option><option value="vless">VLESS</option><option value="vmess">VMess</option><option value="hysteria2">Hysteria2</option></select></label>
+<div class="grid wide" id="credentials"><label>SS 加密方式<input name="method" value="chacha20-ietf-poly1305" list="ciphers" required><datalist id="ciphers"><option>chacha20-ietf-poly1305</option><option>aes-256-gcm</option><option>aes-128-gcm</option></datalist></label>
+<label>代理密码<input name="password" type="password" autocomplete="new-password"></label>
+<label class="wide">用户标识（UUID）<input name="uuid"></label>
 </div>
-<p id="managedHint" hidden></p><p id="hint"></p>
+<label>连接加密<select name="tls"><option value="true">启用 TLS 加密</option><option value="false">不使用 TLS</option></select></label>
+<label>证书上的域名（SNI）<input name="sni" placeholder="home.example.com"></label>
+<label>外网 IP 或域名<input name="ip" required></label>
+<label>外网端口<input name="port" type="number" min="1" max="65535" required></label>
+<label>打洞端口<input name="bind" type="number" min="1024" max="65535" required></label>
+<label>本机代理端口<input name="target" type="number" min="1" max="65535" required placeholder="例如 8000"></label>
+</div>
+<details id="advanced"><summary>高级设置</summary>
+<div class="grid">
+<label>节点 ID<input name="id" pattern="[a-zA-Z0-9_\-]{1,40}" required></label>
+<label>STUN 服务器<input name="stun" value="stun.nextcloud.com:3478" placeholder="stun.example.org:3478" required></label>
+</div></details>
+<div class="note" aria-live="polite"><div id="hint"></div><div id="managedHint" hidden></div></div>
 <button class="primary">保存节点</button>
 </form>
 </dialog>

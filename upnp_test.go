@@ -157,8 +157,8 @@ func TestNASOptions(t *testing.T) {
 			}
 			return &http.Response{StatusCode: 204, Body: io.NopCloser(strings.NewReader(""))}, nil
 		})
-		choice := map[string]string{"upnp": "2", "manual": "3"}[opt]
-		m.input = bufio.NewReader(strings.NewReader("\n\n" + choice + "\n18002\ny\n"))
+		m.cfg.Network = opt
+		m.input = bufio.NewReader(strings.NewReader("\n\n18002\ny\n"))
 		if err := m.node(Node{}, true); err != nil || saved.Forward != opt || saved.Bind != 18002 || !strings.Contains(out.String(), "TCP 外部 18002 → 192.168.50.20:28001") {
 			t.Fatal(opt, err)
 		}

@@ -1,0 +1,22 @@
+<div id="preview">
+  <div class="wrap controls">
+    <div class="brand"><i></i>离线演示</div>
+    <div id="modes"><button id="modeWeb" aria-pressed="true">网页后台</button><button id="modeCLI" aria-pressed="false">命令行</button></div>
+    <select aria-label="载入演示场景" id="scene">
+       <option value="fresh">首次配置</option><option value="ss">已有 SS · 8000</option><option value="settings">设备设置</option><option value="editor">添加节点</option><option value="multi">多节点管理</option><option value="busy">防火墙冲突</option><option value="nat">NAT 类型检测</option><option value="qr">订阅二维码</option><option value="login">管理登录</option>
+    </select>
+    <select id="natChoice" aria-label="模拟 NAT 结果"><option value="3">NAT3</option><option value="1">NAT1</option><option value="2">NAT2</option><option value="4">NAT4</option><option value="5">疑似假 NAT4</option></select>
+    <button id="resetSim" title="重置当前演示场景">↺ 重置</button>
+  </div>
+  <div class="wrap info"><div id="tip">正在载入本地菜单…</div><button id="inspect">查看模拟规则</button></div>
+  <div class="wrap" hidden id="ruleBox"><div id="ruleList"></div><div id="ruleNote"></div></div>
+</div>
+<div id="consoleUI" class="wrap" hidden>
+  <div class="terminal">
+    <div class="titlebar"><div id="lamps"><i></i><i></i><i></i></div><b>OpenWrt　/　GoHomeEasy</b><button id="restart">重新进入</button></div>
+    <div id="output" aria-live="polite" tabindex="0"></div>
+    <form id="cmdLine" autocomplete="off"><label for="answer" id="ask"></label><input type="text" id="answer" aria-label="命令行输入" spellcheck="false" autocapitalize="off" autocomplete="off"><button id="send">回车 ↵</button></form>
+    <div id="keys"></div>
+  </div>
+  <div class="how">输入编号后按回车，也可以点击数字。直接回车接受默认值。输入 /q 返回上一级。</div>
+</div>

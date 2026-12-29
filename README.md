@@ -8,6 +8,8 @@ The default **Shadowsocks (SS) connection uses TCP over IPv4**. It avoids UDP-sp
 
 > **Already have a public IPv4 address and a reachable fixed port?** You can skip GoHomeEasy. Use dynamic DNS (DDNS) to track IP changes and point the port at an authenticated VPN or proxy. With a static public IP, even DDNS is optional. Keep NAS and router management pages private.
 
+**[Download the offline demo](https://github.com/kanshurichard/GoHomeEasy/releases/download/v2.0.0-beta.6/GoHomeEasy-preview.zip)** (Chinese UI). Unzip it and open `GoHomeEasy.html` in Chrome to try the web dashboard and CLI with sample data. No router is required. Use dummy credentials only.
+
 ## One-line installation
 
 ### Ask an AI assistant to install GoHomeEasy
@@ -109,7 +111,7 @@ Keep SS on 8000 and choose a separate free STUN port, such as 10000. GoHomeEasy 
 | SS on the NAS | TCP 10000 → NAS IP on port 8000 |
 | Default managed SS | TCP 18001 → installation host on port 28001 |
 
-**On your main OpenWrt router**, open the web wizard and look for “OpenWrt 主路由器 · 自动管理防火墙” (automatic firewall management). Check both ports, save and wait for “防火墙已同步” before testing over mobile data. The CLI wizard offers the same option. This works with built-in TCP or UDP traversal on the standard `wan` zone.
+**On your main OpenWrt router**, choose “家里的主路由器” and “OpenWrt 自动管理” in Device Settings (设备设置). New traversal nodes inherit the choice. Check both ports, save and wait for “防火墙已同步” before testing over mobile data. The CLI wizard offers the same option. This works with built-in TCP or UDP traversal on the standard `wan` zone.
 
 **Already have a redirect?** Choose the manual or existing rule option. Upgrades preserve existing node settings. Automatic mode retires the previous managed redirect when you change ports or protocol, switch to manual, delete a node or uninstall through the installer. User rules, edited entries and unmarked beta.4 rules stay in place. If there is a conflict, choose a free traversal port. Other Linux routers can use [native nftables rules](docs/REFERENCE_EN.md#main-router-redirects).
 
@@ -117,10 +119,10 @@ Use an authenticated proxy that accepts redirected connections. A loopback-only 
 
 ### Forward a port to your NAS
 
-Reserve a stable LAN IP for the NAS in the router’s DHCP settings. In the CLI or web wizard, choose built-in TCP traversal and managed SS. Under **GoHomeEasy 装在哪里？** choose one option.
+Reserve a stable LAN IP for the NAS in the router’s DHCP settings. In Device Settings choose “NAS 或其他内网 Linux 设备” and a forwarding method below. Use built-in TCP traversal and managed SS for your first node.
 
-- **NAS / 内网 Linux · UPnP 自动转发** requests a temporary rule from the router. If UPnP is already allowed, save and wait for **UPnP 已确认**. The service renews the rule and attempts to remove it on shutdown or node deletion. If it fails, edit the same node and switch to manual forwarding.
-- **NAS / 内网 Linux · 手动端口转发** works without UPnP. In your router’s Port Forwarding or Virtual Server page, add the rule shown in the wizard before saving the node.
+- **通过 UPnP 自动申请** requests a temporary rule from the router. If UPnP is already allowed, save and wait for **UPnP 已确认**. The service renews the rule and attempts to remove it on shutdown or node deletion. If it fails, switch to manual forwarding in Device Settings.
+- **我在路由器上手动设置** works without UPnP. In your router’s Port Forwarding or Virtual Server page, add the rule shown in the wizard before saving the node.
 
 | Protocol | WAN port | NAS LAN IP | LAN port |
 | --- | --- | --- | --- |
@@ -165,7 +167,7 @@ sh install-router.sh
 
 If the kit is already on the router, run `sh install-linux.sh` there. For a small device run `sh install-linux.sh --print` first and copy only the named archive and SHA256SUMS alongside the script. Run it again to repair, upgrade or uninstall. Uninstall retains configuration and keys.
 
-3. The first interactive launch and first web login start a four-step wizard. Use the default managed SS and TCP settings or keep Lucky or an existing proxy. Review the local ports and check the node status. Resume with `gohomeeasy wizard`, menu **9**, or **配置向导**. Use the HTTPS address shown at installation. Menu **8 → 1** retrieves the address and admin key.
+3. The first interactive launch and first web login start a wizard. Choose the device and forwarding method once. Change them later in Device Settings or menu **3 → 1**. Menu **3 → 2** manages sing-box downloads and updates. Use the default managed SS and TCP settings or keep Lucky or an existing proxy. Review the local ports and check the node status. Resume with `gohomeeasy wizard`, menu **9**, or **配置向导**. Use the HTTPS address shown at installation. Menu **8 → 1** retrieves the address and admin key.
 4. Choose **Cloudflare** with a scoped API token, **AWS** with temporary credentials, or **AWS console template** to avoid putting AWS credentials on the router. See the [account and credentials guide](docs/CLOUD_EN.md). Review potential fees before confirming. Automatic setup tests access before syncing. You can also [deploy manually](docs/REFERENCE_EN.md#cloud-setup-and-migration), connect an existing endpoint or defer cloud setup.
 5. Scan the QR code with a subscription-capable client or copy the private subscription URL from the final screen or menu **5 → 1**. The default is a **Clash/Mihomo proxy provider** with a YAML `proxies` list. Add it as a provider to an existing profile. Choose Base64 or raw links for clients that require them. Refresh, select the home proxy and turn off Wi-Fi. Open the NAS at its LAN address. Route only your home subnet through that proxy.
 6. If stuck, choose **6 → 1** or run `gohomeeasy doctor`. Choose **6 → 2** for NAT diagnostics. Try traversal for NAT1–3. For NAT4 check router rewriting and multi-WAN routing before considering other options. An address by itself does not prove inbound reachability.

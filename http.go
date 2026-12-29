@@ -167,6 +167,14 @@ func (a *App) adminHandler(addr string, p netip.Prefix) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/provision", a.startDeployment)
 	mux.HandleFunc("PUT /api/setup", a.setup)
+	mux.HandleFunc("PUT /api/network", func(w http.ResponseWriter, r *http.Request) {
+		var req networkRequest
+		if r.Header.Get("If-Match") == "" || decode(r.Body, &req) != nil {
+			http.Error(w, "请刷新设备设置后重试", 400)
+			return
+		}
+		a.edit(w, r, func(c *Config) error { return c.setNetwork(req.Network, a.firewall.Available) })
+	})
 	mux.HandleFunc("POST /api/qr", qrHandler)
 	mux.HandleFunc("POST /api/nat", natHandler())
 	mux.HandleFunc("PUT /api/box", func(w http.ResponseWriter, r *http.Request) {
@@ -207,6 +215,13 @@ func (a *App) adminHandler(addr string, p netip.Prefix) http.Handler {
 			if i := c.index(n.ID); i >= 0 && c.Nodes[i].Mode == "lucky" && n.Mode == "lucky" && n.IP == "" {
 				n.IP = c.Nodes[i].IP
 				n.Port = c.Nodes[i].Port
+			}
+			if n.usesTraversal() {
+				if n.Forward == "" {
+					n.Forward = c.forwardFor(n.ID)
+				} else if n.Forward == "router" {
+					n.Forward = ""
+				}
 			}
 			prepareNode(&n)
 			c.upsert(n)

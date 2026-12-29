@@ -82,7 +82,7 @@ func redirectCLI(c Config, args []string) error {
 		if i := current.index(id); i < 0 || current.Nodes[i] != n {
 			return errors.New("节点已变化，请重新预览")
 		}
-		n.Forward = ""
+		n.Forward = "router"
 		if args[1] == "--apply" {
 			n.Forward = "openwrt"
 		}

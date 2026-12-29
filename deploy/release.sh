@@ -2,7 +2,7 @@
 # Local builds by default. Only --publish uploads and creates a prerelease.
 set -eu
 cd "$(dirname "$0")/.."
-tag=${1:-v2.0.0-beta.5}
+tag=${1:-v2.0.0-beta.6}
 case "$tag" in v[0-9]*) : ;; *) echo "Expected vX.Y.Z or vX.Y.Z-beta.N" >&2; exit 1 ;; esac
 case "$tag" in *[!A-Za-z0-9.-]*) exit 1 ;; esac
 mode=${2:---local}

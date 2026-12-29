@@ -1,0 +1,58 @@
+#preview{background:#102d30;color:#e9faf6;font:14px/1.5 system-ui,sans-serif;padding:13px 0 9px}
+.controls,#modes,.info,.brand,#lamps,.titlebar,#cmdLine,#keys{display:flex;align-items:center}
+.controls{gap:12px;flex-wrap:wrap}
+.brand{font-size:15px;font-weight:650;gap:10px;margin-right:6px}
+.brand i{display:block;width:8px;height:8px;border-radius:50%;background:#67e6b1;box-shadow:0 0 0 4px #64dcaa1b}
+#modes{background:#041d20;border-radius:9px;padding:3px}
+#preview button,#preview select,.terminal button{border:1px solid #416063;border-radius:7px;background:#203f42;color:#eef9f7;padding:6px 13px;font:inherit;cursor:pointer;width:auto;margin:0}
+#preview #modes button{border:0;background:transparent;padding:6px 18px;color:#b8cdce;font-weight:600}
+#preview #modes button[aria-pressed=true]{background:#b9f5d9;color:#0e4035}
+#preview #scene{margin-left:auto}
+#preview select{color-scheme:dark}
+.info{justify-content:space-between;gap:8px;color:#c4dad8;font-size:13px;margin-top:6px}
+#preview #inspect,.terminal #restart{font-size:13px;background:none;border:none;color:#8ae5c4;padding:4px 0;white-space:nowrap}
+#ruleBox{font-size:13px;padding:12px;background:#1a393c;margin-top:6px;border-radius:10px}
+#ruleList{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:6px}
+#ruleList div{background:#0c282b;padding:8px;border-radius:6px}
+#ruleNote{color:#b9e3dc;margin-top:7px}
+#consoleUI{margin:28px auto}
+.terminal{background:#101d26;color:#e3eeed;border-radius:15px;overflow:hidden;box-shadow:0 17px 48px #112e341a;font:15px/1.65 Menlo,Consolas,"PingFang SC",monospace}
+.titlebar{justify-content:space-between;background:#21343f;padding:11px 22px;gap:8px;font:13px/1.4 system-ui;color:#c2d7dc}
+#lamps{gap:7px}#lamps i{width:11px;height:11px;background:#f48a76;border-radius:50%}#lamps i:nth-child(2){background:#f4c165}#lamps i:nth-child(3){background:#78ceab}
+#output{padding:18px 26px 8px;height:clamp(280px,calc(100dvh - 388px),610px);overflow:auto;scrollbar-color:#40505d transparent;white-space:pre-wrap;overflow-wrap:anywhere}
+#output div{min-height:1.6em}
+#output .mint{color:#7ce9bd}#output .sub{color:#9cb1c3}#output .warm{color:#ffc47f}#output .choice{color:#deeeff;cursor:pointer}#output .choice:hover{text-decoration:underline;color:#aff8d9}
+#output .qr{color:black;background:white;white-space:pre;min-height:0;width:fit-content;font:13px/13px Menlo,monospace}
+#cmdLine{padding:8px 26px 12px;gap:6px;flex-wrap:wrap}
+#ask{color:#92f2c6;font:inherit;margin:0;max-width:100%;overflow-wrap:anywhere}
+#answer{background:none;color:white;caret-color:#97f8d3;font:inherit;flex:1 1 80px;border:none;border-bottom:1px solid #48767d;border-radius:0;padding:6px 0;width:4em;min-width:32px;margin:0;outline:none}
+#answer:focus{border-color:#81ebbd}
+.terminal #send{background:#a7f0d0;color:#113633;border:none;font:bold 14px/1.6 system-ui}
+#keys{border-top:1px solid #31424d;min-height:58px;padding:11px 24px;gap:8px;flex-wrap:wrap}
+#keys button{padding:4px 11px;min-width:36px;font-size:14px;background:#233846;border-color:#3c5260}
+#keys button:hover,#preview button:hover{filter:brightness(1.25)}
+.how{color:#526968;font-size:14px;margin:17px 4px}
+#realUI{display:contents}
+#preview button:focus-visible,.terminal button:focus-visible{outline:2px solid #91f4d7}
+@media(max-width:690px){
+#preview{padding-top:9px}
+#preview .controls{gap:7px}
+#preview .brand{font-size:13px;margin-right:auto}
+#preview #modes button{padding:5px 11px;font-size:13px}
+#preview #scene{margin:0;flex:1}
+#preview #scene,#preview #natChoice,#preview #resetSim{padding:6px 5px;min-width:0;font-size:13px}
+#preview .info,#preview #inspect{font-size:12px}
+#consoleUI{margin-top:14px}.terminal{font-size:13px}.titlebar{padding:10px 12px;font-size:11px}
+#output{padding:11px 13px;height:clamp(250px,calc(100dvh - 390px),580px)}
+#output .qr{font:9px/9px monospace}#cmdLine,#keys{padding:10px 13px}#keys{gap:6px}#keys button{padding:4px 7px;min-width:28px}.how{font-size:12px}
+}
+@media(max-width:690px){
+  #preview .controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,auto) 58px;gap:8px 6px}
+  #preview .brand{grid-column:1;font-size:14px;white-space:nowrap}
+  #modes{grid-column:2/4;justify-self:end}
+  #preview #scene,#preview #natChoice,#preview #resetSim{width:100%}
+  #preview #modes button{padding:6px 9px;white-space:nowrap}
+  #preview .info{min-height:36px}
+  #keys{gap:5px}
+  #keys button{min-width:24px;padding:4px 6px}
+}

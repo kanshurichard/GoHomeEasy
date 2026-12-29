@@ -25,6 +25,7 @@ type Cloud struct {
 	Key     string `json:"key"`
 }
 type Config struct {
+	Network   string      `json:"network,omitempty"`
 	AdminPort Port        `json:"admin_port,omitempty"`
 	SubPort   Port        `json:"sub_port,omitempty"`
 	Setup     string      `json:"setup,omitempty"`
@@ -47,6 +48,9 @@ func defaults() Config {
 	return Config{Box: BoxSettings{Source: "github"}, Admin: token(), Read: token(), Write: token(), Nodes: []Node{}}
 }
 func (c *Config) validate() error {
+	if c.Network != "" && !validNetwork(c.Network) {
+		return errors.New("设备转发设置无效")
+	}
 	if c.Box.Source == "" {
 		c.Box.Source = "github"
 	}
@@ -305,7 +309,7 @@ func (a *App) change(rev string, mutate func(*Config) error) error {
 		return e
 	}
 	same := c.Box == a.cfg.Box && c.Cloud == a.cfg.Cloud && c.Admin == a.cfg.Admin && c.Read == a.cfg.Read && c.Write == a.cfg.Write && slices.Equal(c.Nodes, a.cfg.Nodes)
-	if same && c.Setup == a.cfg.Setup {
+	if same && c.Setup == a.cfg.Setup && c.Network == a.cfg.Network {
 		return nil
 	}
 	if e := save(a.path, c); e != nil {

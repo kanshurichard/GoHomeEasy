@@ -6,6 +6,7 @@ import (
 )
 
 type setupRequest struct {
+	Network  string `json:"network,omitempty"`
 	Node     *Node  `json:"node,omitempty"`
 	Source   string `json:"source,omitempty"`
 	Complete bool   `json:"complete,omitempty"`
@@ -32,6 +33,14 @@ func (a *App) setup(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(c.Nodes) != 0 {
 			return errors.New("已保存节点，请继续设置或到节点管理修改")
+		}
+		if s.Network != "" && s.Network != c.Network {
+			if e := c.setNetwork(s.Network, a.firewall.Available); e != nil {
+				return e
+			}
+		}
+		if s.Node.usesTraversal() && (s.Network != "" || s.Node.Forward == "") {
+			s.Node.Forward = networkForward(c.Network)
 		}
 		prepareNode(s.Node)
 		if s.Node.Managed {
@@ -61,14 +70,21 @@ func (m *menu) credentialHelp(provider string) {
 func (m *menu) wizard() error {
 	m.say("\nGoHomeEasy · 回家配置向导　回车接受默认值，/q 暂停，菜单 9 继续。")
 	if len(m.cfg.Nodes) == 0 {
-		m.say("1/4　准备家庭节点　没有公网 IP 也能尝试直连，无需购买域名。")
+		if m.cfg.Network == "" {
+			m.say("1/5　设备设置　保存首个节点时一起生效。")
+			m.cfg.Network = m.chooseNetwork()
+			if m.cancel || m.cfg.Network == "" {
+				return nil
+			}
+		}
+		m.say("2/5　准备家庭节点　没有公网 IP 也能尝试直连，无需购买域名。")
 		quick := m.choose("家里已有代理服务吗？", 1, "没有，自动安装 sing-box 并配置 SS（推荐）", "已有代理或需要自己选择协议", "稍后再说，进入主菜单")
 		if quick == 0 || quick == 3 {
 			return nil
 		}
 		source := m.cfg.Box.Source
 		if quick == 1 {
-			choice := m.choose("选择 sing-box · 自动匹配 "+platform(), choiceIndex(source, []string{"github", "cn", "system"}), "GitHub 官方", "国内镜像 ghproxy.net（第三方，校验官方摘要）", "复用系统已有的 sing-box，省去下载与额外存储")
+			choice := m.choose("从哪里安装 sing-box？自动匹配 "+platform(), choiceIndex(source, []string{"github", "cn", "system"}), "GitHub 官方（推荐）", "国内镜像 ghproxy.net（GitHub 下载慢时选，校验官方摘要）", "复用系统已有的 sing-box，省去下载与额外存储")
 			if choice == 0 {
 				return nil
 			}
@@ -88,10 +104,10 @@ func (m *menu) wizard() error {
 			return nil
 		}
 	} else {
-		m.say("1/4　沿用已保存的节点。")
+		m.say("2/5　沿用已保存的节点。")
 	}
 	for !m.cancel {
-		m.say("\n2/4　检查家里这端 · sing-box %s", m.status.Singbox)
+		m.say("\n3/5　检查家里这端 · sing-box %s", m.status.Singbox)
 		m.list()
 		m.say("首次下载和获取地址需要时间。拿到地址后，还要用手机流量实测。")
 		choices := []string{"继续设置手机订阅", "刷新状态", "检测 NAT 类型（UDP）"}
@@ -120,7 +136,7 @@ func (m *menu) wizard() error {
 			return errors.Join(err, m.offline)
 		}
 	}
-	m.say("\n3/4　让手机找到家 · 云端只保存节点地址和凭据，文件直连传输。")
+	m.say("\n4/5　让手机找到家 · 云端只保存节点地址和凭据，文件直连传输。")
 	if m.status.Deployment.Running {
 		m.say("%s · %s，请稍后继续。", m.status.Deployment.Name, m.status.Deployment.Message)
 		return nil
@@ -166,7 +182,7 @@ func (m *menu) wizard() error {
 			return nil
 		}
 	}
-	m.say("\n4/4　手机验证 · 云端 %s", m.status.Cloud)
+	m.say("\n5/5　手机验证 · 云端 %s", m.status.Cloud)
 	if m.cfg.Cloud.URL != "" {
 		m.say("等已同步至少一个节点，在客户端添加订阅。默认 Clash / Mihomo 代理集合。关闭 Wi-Fi，选中回家节点，打开 NAS 内网地址。")
 		if m.confirm("现在生成私密订阅链接和二维码？") {
